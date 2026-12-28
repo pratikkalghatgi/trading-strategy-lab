@@ -112,6 +112,26 @@ def probe_sources():
     return good
 
 
+def stooq_hist_close(sym):
+    text = get("https://stooq.com/q/d/l/?s=" + sym.lower().replace(".", "-") + ".us&i=d", timeout=12)
+    rows = [r for r in csv.DictReader(io.StringIO(text)) if r.get("Close")]
+    if not rows:
+        return None
+    last = rows[-1]
+    return round(float(last["Close"]), 2), last["Date"]
+
+
+def nasdaq_close(sym):
+    s = sym.replace(".", "/")
+    data = json.loads(get(f"https://api.nasdaq.com/api/quote/{s}/info?assetclass=stocks", timeout=12))
+    info = (data.get("data") or {}).get("primaryData") or {}
+    price = info.get("lastSalePrice", "").replace("$", "").replace(",", "")
+    return (round(float(price), 2), date.today().isoformat()) if price else None
+
+
+SOURCES.extend([("stooq history", stooq_hist_close), ("nasdaq", nasdaq_close)])
+
+
 def one_price(sym, fns):
     for fn in fns:
         try:
@@ -341,6 +361,9 @@ def main():
         if c["cik"]:
             m["cik"] = c["cik"]
         rows.append([c["t"], c["n"], c["s"], m])
+    if real < 300 and not prices:
+        log("No new prices or SEC figures; leaving the data files unchanged.")
+        return
     if real < 300:
         log(f"Only {real} companies got SEC figures; keeping the saved list and updating prices only.")
         rows = []
