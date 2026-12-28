@@ -24,7 +24,7 @@ jobs:
       - name: Refresh prices and annual report figures
         env:
           SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
-        run: python3 scripts/update_data.py
+        run: python3 -u scripts/update_data.py
 
       - name: Commit changes
         run: |
