@@ -752,7 +752,18 @@ document.addEventListener("DOMContentLoaded", function () {
     const marketRow = state.universeMap.get(upper);
 
     if (FEATURED_COMPANIES[upper]) {
-      return enrichFeaturedProfile(FEATURED_COMPANIES[upper], marketRow);
+      const live = (window.FEATURED_LIVE && window.FEATURED_LIVE[upper]) || {};
+      const merged = Object.assign({}, FEATURED_COMPANIES[upper]);
+      ["price", "revenueB", "operatingMargin", "cashB", "debtB", "sharesB"].forEach(function (key) {
+        if (Number.isFinite(live[key])) merged[key] = live[key];
+      });
+      if (live.fiscalYearEnd) {
+        merged.description =
+          merged.description +
+          " Figures from the fiscal year ended " + live.fiscalYearEnd + " (SEC EDGAR)" +
+          (live.priceDate ? "; price is the close on " + live.priceDate + "." : ".");
+      }
+      return enrichFeaturedProfile(merged, marketRow);
     }
 
     return enrichFeaturedProfile(FEATURED_COMPANIES.AAPL, null);
