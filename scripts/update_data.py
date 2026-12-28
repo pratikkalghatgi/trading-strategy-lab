@@ -290,7 +290,10 @@ def edgar_profile(cik):
     cash = (instant(facts, "CashAndCashEquivalentsAtCarryingValue", end) or 0) + \
         (instant(facts, "MarketableSecuritiesCurrent", end) or instant(facts, "ShortTermInvestments", end) or 0)
     debt = max(instant(facts, "LongTermDebt", end) or 0,
-               (instant(facts, "LongTermDebtNoncurrent", end) or 0) + (instant(facts, "LongTermDebtCurrent", end) or 0))
+               (instant(facts, "LongTermDebtNoncurrent", end) or 0) + (instant(facts, "LongTermDebtCurrent", end) or 0),
+               (instant(facts, "LongTermDebtAndCapitalLeaseObligations", end) or 0) +
+               (instant(facts, "LongTermDebtAndCapitalLeaseObligationsCurrent", end) or 0),
+               instant(facts, "DebtLongtermAndShorttermCombinedAmount", end) or 0)
     debt += instant(facts, "CommercialPaper", end) or instant(facts, "ShortTermBorrowings", end) or 0
     out = {"fiscalYearEnd": end, "filed": rev.get("filed"), "revenueB": round(rev["val"] / 1e9, 1)}
     if op and op["end"] == end:
