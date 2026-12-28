@@ -216,7 +216,8 @@ def fundamentals(year):
         "cash": frame("us-gaap", "CashAndCashEquivalentsAtCarryingValue", "USD", inst),
         "sh": first(frame("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding", "shares", y),
                     frame("us-gaap", "WeightedAverageNumberOfSharesOutstandingBasic", "shares", y)),
-        "dps": frame("us-gaap", "CommonStockDividendsPerShareDeclared", "USD-per-shares", y),
+        "dps": first(frame("us-gaap", "CommonStockDividendsPerShareDeclared", "USD-per-shares", y),
+                     frame("us-gaap", "CommonStockDividendsPerShareCashPaid", "USD-per-shares", y)),
     }
     return f
 
@@ -225,9 +226,8 @@ def metrics(cik, price, f, old):
     g = lambda k: f[k].get(cik)  # noqa: E731
     m = {}
     sh, ni, eq, rev, ebit = g("sh"), g("ni"), g("eq"), g("rev"), g("ebit")
-    debt = g("debt")
-    if debt is None and (g("debt_nc") is not None or g("debt_c") is not None):
-        debt = (g("debt_nc") or 0) + (g("debt_c") or 0)
+    parts = (g("debt_nc") or 0) + (g("debt_c") or 0)
+    debt = max(g("debt") or 0, parts) if (g("debt") is not None or parts) else None
     cash = g("cash")
     if price:
         m["price"] = price
@@ -253,7 +253,8 @@ def metrics(cik, price, f, old):
     if eq and eq > 0 and debt is not None:
         m["de"] = round(debt / eq, 2)
     dps = g("dps")
-    m["div"] = round(dps / price * 100, 2) if dps and price else 0
+    if dps and price:
+        m["div"] = round(dps / price * 100, 2)
     if cash is not None and debt is not None:
         m["netCashB"] = round((cash - debt) / 1e9, 1)
     m["src"] = "sec"
@@ -262,16 +263,16 @@ def metrics(cik, price, f, old):
 
 # ---------- featured DCF companies ----------
 def annual(facts, concepts):
-    for c in concepts:
-        best = None
+    """Latest full year 10-K value across all the given concepts (companies switch tags over time)."""
+    best = None
+    for rank, c in enumerate(concepts):
         for it in facts.get("us-gaap", {}).get(c, {}).get("units", {}).get("USD", []):
             if it.get("form") in ("10-K", "10-K/A") and "start" in it and \
                     350 <= (date.fromisoformat(it["end"]) - date.fromisoformat(it["start"])).days <= 380:
-                if best is None or it["end"] > best["end"]:
-                    best = it
-        if best:
-            return best
-    return None
+                key = (it["end"], -rank, it.get("filed", ""))
+                if best is None or key > best[0]:
+                    best = (key, it)
+    return best[1] if best else None
 
 
 def instant(facts, concept, end, tax="us-gaap", unit="USD"):
@@ -288,9 +289,8 @@ def edgar_profile(cik):
     op = annual(facts, ["OperatingIncomeLoss"])
     cash = (instant(facts, "CashAndCashEquivalentsAtCarryingValue", end) or 0) + \
         (instant(facts, "MarketableSecuritiesCurrent", end) or instant(facts, "ShortTermInvestments", end) or 0)
-    debt = instant(facts, "LongTermDebt", end)
-    if debt is None:
-        debt = (instant(facts, "LongTermDebtNoncurrent", end) or 0) + (instant(facts, "LongTermDebtCurrent", end) or 0)
+    debt = max(instant(facts, "LongTermDebt", end) or 0,
+               (instant(facts, "LongTermDebtNoncurrent", end) or 0) + (instant(facts, "LongTermDebtCurrent", end) or 0))
     debt += instant(facts, "CommercialPaper", end) or instant(facts, "ShortTermBorrowings", end) or 0
     out = {"fiscalYearEnd": end, "filed": rev.get("filed"), "revenueB": round(rev["val"] / 1e9, 1)}
     if op and op["end"] == end:
@@ -330,11 +330,10 @@ def update_featured(prices, ciks):
             log(f"  EDGAR {sym} failed: {ex}")
             continue
         time.sleep(0.2)
-        for k, v in (prof or {}).items():
-            if isinstance(v, (int, float)) and not plausible(e.get(k), v):
-                log(f"  skip {sym} {k}: {e.get(k)} -> {v}")
-                continue
-            e[k] = v
+        if prof:
+            for k in ("revenueB", "operatingMargin", "cashB", "debtB", "sharesB", "fiscalYearEnd", "filed"):
+                e.pop(k, None)
+            e.update(prof)
         log(f"  {sym}: {prof}")
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     FEATURED_FILE.write_text(
@@ -380,8 +379,7 @@ def main():
         if len(m) > 4:
             real += 1
         else:
-            m = dict(old, **({"price": p[0]} if p else {}))
-            m.pop("src", None)
+            m = {"price": p[0]} if p else ({"price": old["price"]} if old.get("price") else {})
         if c["cik"]:
             m["cik"] = c["cik"]
         rows.append([c["t"], c["n"], c["s"], m])
