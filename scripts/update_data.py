@@ -32,7 +32,7 @@ def log(*a):
     print(*a, flush=True)
 
 
-def get(url, ua=WEB_UA, timeout=20, tries=2):
+def get(url, ua=WEB_UA, timeout=20, tries=1):
     last = None
     for attempt in range(tries):
         try:
@@ -90,8 +90,30 @@ def stooq_close(sym):
         return None
 
 
-def one_price(sym):
-    for fn in (yahoo_close, stooq_close):
+SOURCES = [("yahoo", yahoo_close), ("stooq", stooq_close)]
+
+
+def probe_sources():
+    """Try each price source on a few large stocks and keep only the ones that answer."""
+    good = []
+    for name, fn in SOURCES:
+        ok, errs = 0, []
+        for sym in ("AAPL", "MSFT", "JPM"):
+            t0 = time.time()
+            try:
+                if fn(sym):
+                    ok += 1
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{sym}: {type(e).__name__} {e}"[:120])
+            log(f"  probe {name} {sym}: {time.time() - t0:.1f}s")
+        log(f"Source {name}: {ok}/3 ok {errs}")
+        if ok >= 2:
+            good.append(fn)
+    return good
+
+
+def one_price(sym, fns):
+    for fn in fns:
         try:
             r = fn(sym)
             if r:
@@ -102,8 +124,12 @@ def one_price(sym):
 
 
 def fetch_prices(symbols):
+    fns = probe_sources()
+    if not fns:
+        log("No price source answered; leaving prices unchanged.")
+        return {}
     with ThreadPoolExecutor(max_workers=8) as ex:
-        got = dict(ex.map(one_price, symbols))
+        got = dict(ex.map(lambda x: one_price(x, fns), symbols))
     prices = {k: v for k, v in got.items() if v}
     missing = [k for k, v in got.items() if not v]
     log(f"Prices: {len(prices)}/{len(symbols)} fetched; missing {missing[:20]}")
@@ -294,8 +320,7 @@ def main():
     symbols = list(dict.fromkeys(FEATURED + [c["t"] for c in cons]))
     prices = fetch_prices(symbols)
     if len(prices) < len(symbols) * 0.6:
-        log("Too few prices came back; leaving the data unchanged.")
-        sys.exit(1)
+        log("Too few prices came back; keeping last week's prices.")
     year = date.today().year - 1
     f = fundamentals(year)
     covered = len(f["rev"])
@@ -316,6 +341,15 @@ def main():
         if c["cik"]:
             m["cik"] = c["cik"]
         rows.append([c["t"], c["n"], c["s"], m])
+    if real < 300:
+        log(f"Only {real} companies got SEC figures; keeping the saved list and updating prices only.")
+        rows = []
+        for r in saved:
+            m = dict(r[3] or {})
+            p = prices.get(r[0])
+            if p:
+                m["price"] = p[0]
+            rows.append([r[0], r[1], r[2], m])
     dates = [v[1] for v in prices.values()]
     as_of = max(dates) if dates else ""
     lines = [f"// S&P 500 universe, prices as of {as_of}, fundamentals for fiscal {year} from SEC EDGAR, {len(rows)} stocks",
