@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DCF valuation | Valuation Desk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.head{padding:clamp(56px,8vw,96px) 0 28px}.head p.lead{margin-top:14px}
+.pick{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:28px}.pick label{font-size:13px;color:var(--mute);display:grid;gap:4px;min-width:260px}
+.tabs{display:inline-flex;background:var(--soft);border-radius:980px;padding:4px;gap:2px}
+.tabs button{font:inherit;font-size:15px;border:0;background:none;border-radius:980px;padding:0 18px;min-height:40px;cursor:pointer;color:var(--ink);transition:background .2s}
+.tabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 4px #00000018;font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:28px}
+.facts div{background:var(--soft);border-radius:16px;padding:14px 16px}.facts span{font-size:13px;color:var(--mute)}.facts b{display:block;font-size:22px;font-weight:600;letter-spacing:-.02em;margin-top:2px}
+.story{margin-top:16px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,7fr);gap:24px;margin-top:32px;align-items:start}
+.inputs h3{font-size:17px;margin:4px 0 12px}.inputs h3+div{margin-bottom:22px}
+.inputs .row{display:grid;grid-template-columns:minmax(0,1fr) 110px;align-items:center;gap:10px;padding:6px 0}.inputs .row label{font-size:15px}
+.inputs input{text-align:right}
+.result{background:var(--ink);color:#fff;border-radius:22px;padding:clamp(24px,3vw,36px)}
+.result .top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:start}
+.result .fv{font-size:clamp(44px,6vw,64px);font-weight:600;letter-spacing:-.035em;line-height:1}.result span{color:#a1a1a6;font-size:14px}
+.badge{display:inline-block;padding:6px 14px;border-radius:980px;font-weight:600;font-size:14px}
+.badge.under{background:#d9f2e3;color:#14603a}.badge.over{background:#fbe0dd;color:#8c1d16}.badge.fair{background:#ececf0;color:var(--ink)}
+.meter{position:relative;height:12px;background:#ffffff26;border-radius:6px;margin:26px 0 8px}
+.meter i{position:absolute;top:-5px;width:3px;height:22px;border-radius:2px}.meter .p{background:#fff}.meter .v{background:#7dd3a7}
+.legend{display:flex;justify-content:space-between;font-size:13px;color:#a1a1a6}
+.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}.split div{background:#ffffff14;border-radius:14px;padding:12px 14px}.split b{display:block;font-size:20px;font-weight:600}
+.block{margin-top:24px}.block h3{font-size:19px;margin-bottom:12px}
+.bridge div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--soft2);font-variant-numeric:tabular-nums}.bridge div.t{font-weight:600;border-bottom:0}
+table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);text-align:right;white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:13px}td:first-child,th:first-child{text-align:left}
+.learn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.learn div{border-top:1px solid var(--rule);padding-top:18px}.learn p{margin-top:8px;color:var(--mute);font-size:16px}
+@media(max-width:900px){.grid,.learn{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="index.html">Valuation Desk</a><nav aria-label="Tools"><a href="screener.html">Screener</a><a href="dcf.html" aria-current="page">DCF valuation</a><a href="https://pratikkalghatgi.github.io/">About</a></nav></div></header>
+<main class="wrap">
+<section class="head">
+<h1 style="font-size:clamp(36px,5vw,60px)">DCF valuation</h1>
+<p class="lead">What a business is worth today, from the cash it can generate over the next ten years.</p>
+<div class="pick"><label>Company<select id="co"></select></label><div class="tabs" role="group" aria-label="Scenario" id="tabs"><button type="button" data-s="bear">Bear</button><button type="button" data-s="base">Base</button><button type="button" data-s="bull">Bull</button></div></div>
+<div class="facts" id="facts"></div>
+<p class="story" id="story"></p>
+</section>
+
+<div class="grid">
+<div class="card inputs">
+<h3>Growth and assumptions</h3><div id="g1"></div>
+<h3>Market and balance sheet</h3><div id="g2"></div>
+<p class="note">Change any number and the valuation updates instantly. Scenario tabs reset growth and the discount rate.</p>
+</div>
+<div>
+<div class="result" aria-live="polite">
+<div class="top"><div><span>Fair value per share</span><div class="fv" id="fv"></div></div><span class="badge" id="badge"></span></div>
+<div class="meter" id="meter"><i class="p" id="mp"></i><i class="v" id="mv"></i></div><div class="legend"><span>Price <b id="lp" style="color:#fff"></b></span><span>Fair value <b id="lv" style="color:#7dd3a7"></b></span></div>
+<div class="split"><div><span>Upside to fair value</span><b id="up"></b></div><div><span>Buy below</span><b id="bb"></b></div><div><span>Terminal value share</span><b id="tw"></b></div></div>
+</div>
+<div class="card block bridge"><h3>From cash flow to value per share</h3><div id="bridge"></div></div>
+<div class="card block"><h3>Ten year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Growth</th><th>Free cash flow</th><th>Discount factor</th><th>Present value</th></tr></thead><tbody id="tb"></tbody></table></div><p class="note" style="margin-top:10px">Figures in billions of dollars. Cash flows are discounted at the end of each year.</p></div>
+</div></div>
+
+<section class="sec"><h2 class="reveal" style="margin-bottom:36px">How to read a DCF</h2>
+<div class="learn">
+<div class="reveal"><h3>What it does</h3><p>A discounted cash flow model forecasts the free cash flow a business will produce, then converts each future dollar into today's dollars using a discount rate that reflects risk.</p></div>
+<div class="reveal"><h3>How reliable it is</h3><p>It is only as good as its inputs. Small changes in the discount rate or terminal growth move the answer a lot, which is why the terminal value share and the bear and bull cases matter.</p></div>
+<div class="reveal"><h3>How to use it</h3><p>Treat fair value as a range, not a target. A margin of safety below fair value leaves room for forecasts that turn out too optimistic.</p></div>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap">Built by <a href="https://pratikkalghatgi.github.io/">Pratik Kalghatgi</a>. For education only, not investment advice.</div></footer>
+<script src="lab_data.js"></script>
+<script src="featured_data.js"></script>
+<script src="lab.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const live=window.FEATURED_LIVE||{};
+const C=Object.fromEntries(Object.entries(window.LAB_FEATURED).map(([k,v])=>[k,Object.assign({},v,...['price','revenueB','operatingMargin','cashB','debtB','sharesB'].filter(f=>Number.isFinite((live[k]||{})[f])).map(f=>({[f]:live[k][f]})))]));
+const G1=[['fcf','Starting free cash flow ($B)',1],['g1','Growth, years 1 to 5 (%)',.5],['g2','Growth, years 6 to 10 (%)',.5],['tg','Terminal growth (%)',.1],['r','Discount rate (%)',.1],['mos','Margin of safety (%)',1]];
+const G2=[['price','Share price ($)',1],['shares','Shares outstanding (B)',.01],['cash','Cash and investments ($B)',1],['debt','Total debt ($B)',1]];
+const row=([k,l,s])=>`<div class="row"><label for="i_${k}">${l}</label><input type="number" id="i_${k}" step="${s}" inputmode="decimal"></div>`;
+$('g1').innerHTML=G1.map(row).join('');$('g2').innerHTML=G2.map(row).join('');
+$('co').innerHTML=Object.values(C).map(c=>`<option value="${c.symbol}">${esc(c.name)} (${c.symbol})</option>`).join('');
+let sym='AAPL',scen='base';
+const money=(v,d=1)=>(v<0?'\u2212$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const SC={bear:{g1:-3,g2:-2,r:1.2,tg:-.6},base:{g1:0,g2:0,r:0,tg:0},bull:{g1:2.5,g2:1.5,r:-.8,tg:.4}};
+function load(){
+ const c=C[sym],s=SC[scen];
+ const nopat=c.revenueB*c.operatingMargin/100*(1-c.taxRate/100),reinv=c.revenueB*c.growthStart/100/c.salesToCapital;
+ const v={fcf:+(nopat-reinv).toFixed(1),g1:+(c.growthStart+s.g1).toFixed(1),g2:+(c.growthMid+s.g2).toFixed(1),tg:+Math.min(c.terminalGrowth+s.tg,c.wacc+s.r-1).toFixed(1),r:+(c.wacc+s.r).toFixed(1),mos:c.marginOfSafety,price:c.price,shares:c.sharesB,cash:c.cashB,debt:c.debtB};
+ for(const k in v)$('i_'+k).value=v[k];
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===scen));
+ $('co').value=sym;
+ $('facts').innerHTML=[['Price',money(c.price,2)],['Market cap',money(c.price*c.sharesB,0)+'B'],['Net cash',money(c.cashB-c.debtB,1)+'B'],['Operating margin',c.operatingMargin.toFixed(1)+'%'],['Revenue',money(c.revenueB,0)+'B']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ const L=live[sym]||{};$('story').textContent=c.description+(L.fiscalYearEnd?' Figures from the fiscal year ended '+L.fiscalYearEnd+' (SEC EDGAR)'+(L.priceDate?'; price is the close on '+L.priceDate+'.':'.'):'');
+ calc();
+}
+function calc(){
+ const n=k=>+$('i_'+k).value||0;
+ const fcf0=n('fcf'),g1=n('g1')/100,g2=n('g2')/100,tg=n('tg')/100,r=n('r')/100,mos=n('mos')/100,price=n('price'),sh=n('shares'),net=n('cash')-n('debt');
+ if(r<=tg){$('fv').textContent='n/a';$('badge').textContent='Discount rate must exceed terminal growth';$('badge').className='badge fair';return}
+ let f=fcf0,rows=[],sum=0;
+ for(let y=1;y<=10;y++){const g=y<=5?g1:g2;f*=1+g;const df=1/(1+r)**y,pv=f*df;sum+=pv;rows.push([y,g,f,df,pv])}
+ const tv=f*(1+tg)/(r-tg),pvtv=tv/(1+r)**10,ev=sum+pvtv,eq=ev+net,fv=sh>0?eq/sh:0,up=price>0?(fv/price-1)*100:0;
+ $('fv').textContent=money(fv,2);
+ const b=$('badge');b.className='badge '+(up>10?'under':up<-10?'over':'fair');b.textContent=up>10?'Undervalued by '+up.toFixed(0)+'%':up<-10?'Overvalued by '+(-up).toFixed(0)+'%':'Close to fair value';
+ const hi=Math.max(price,fv)*1.25||1;$('mp').style.left=Math.min(99,price/hi*100)+'%';$('mv').style.left=Math.max(0,Math.min(99,fv/hi*100))+'%';
+ $('lp').textContent=money(price,2);$('lv').textContent=money(fv,2);
+ $('up').textContent=(up>=0?'+':'\u2212')+Math.abs(up).toFixed(1)+'%';$('bb').textContent=money(fv*(1-mos),2);$('tw').textContent=(pvtv/ev*100).toFixed(0)+'%';
+ $('bridge').innerHTML=[['Present value of years 1 to 10',sum],['Terminal value',tv],['Present value of terminal value',pvtv],['Enterprise value',ev],['Plus net cash',net],['Equity value',eq]].map(([l,v])=>`<div><span>${l}</span><span>${money(v,1)}B</span></div>`).join('')+`<div class="t"><span>Fair value per share</span><span>${money(fv,2)}</span></div>`;
+ $('tb').innerHTML=rows.map(([y,g,f,df,pv])=>`<tr><td>Year ${y}</td><td>${(g*100).toFixed(1)}%</td><td>${f.toFixed(1)}</td><td>${df.toFixed(4)}</td><td>${pv.toFixed(1)}</td></tr>`).join('');
+}
+$('co').addEventListener('change',e=>{sym=e.target.value;history.replaceState(null,'','#'+sym);load()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;scen=b.dataset.s;load()});
+document.querySelector('.grid').addEventListener('input',e=>{if(e.target.matches('input'))calc()});
+const h=location.hash.slice(1).toUpperCase();if(C[h])sym=h;
+load();
+}</script>
+</body>
+</html>

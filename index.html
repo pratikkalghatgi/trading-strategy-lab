@@ -1,16 +1,76 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DCF Valuation Tool</title>
-    <meta http-equiv="refresh" content="0; url=technical.html">
-    <script>
-      window.location.replace("technical.html");
-    </script>
-  </head>
-  <body>
-    <p>Redirecting to Technical Filter...</p>
-    <p><a href="technical.html">Open Technical Filter</a></p>
-  </body>
+<head>
+<meta charset="utf-8">
+<title>Valuation Desk</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Screen the S&P 500 on quality and value, then value long term ideas with a discounted cash flow model. Runs in your browser.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="lab.css">
+<style>
+.hero{text-align:center;padding:clamp(80px,12vw,160px) 0 clamp(56px,8vw,96px)}
+.hero p.lead{margin:22px auto 0;max-width:34ch}
+.hero .ctas{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:clamp(48px,6vw,72px)}
+.step .num{font-size:clamp(56px,7vw,88px);font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--ink)}
+.step .num small{font-size:17px;font-weight:500;letter-spacing:-.01em;color:var(--mute);margin-left:8px}
+.step h3{margin-top:18px}.step p{margin-top:10px;color:var(--mute)}
+.step .go{display:inline-block;margin-top:20px;font-weight:500;color:var(--accent)}
+.step .go::after{content:" \203A"}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(32px,6vw,96px);align-items:center}
+.mock{background:var(--bg);border-radius:22px;box-shadow:0 2px 6px #0000000a,0 24px 64px #00000014;padding:22px;font-size:14px}
+.mock table td,.mock table th{padding:9px 8px;border-bottom:1px solid var(--soft2);text-align:right}.mock th{color:var(--mute);font-weight:500}
+.mock td:first-child,.mock th:first-child{text-align:left;font-weight:600}
+.pill{display:inline-block;padding:4px 12px;border-radius:980px;background:var(--soft);font-size:13px;margin:0 6px 8px 0}
+.pill.on{background:var(--ink);color:#fff}
+.val{display:flex;justify-content:space-between;align-items:end;gap:12px}
+.val b{font-size:44px;font-weight:600;letter-spacing:-.03em}.badge{padding:5px 12px;border-radius:980px;font-weight:600;font-size:13px;background:#e3f2ea;color:var(--good)}
+.bar{height:10px;border-radius:6px;background:var(--soft2);margin-top:18px;position:relative;overflow:hidden}.bar i{position:absolute;inset:0 auto 0 0;background:var(--ink);border-radius:6px}
+.list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.list div{border-top:1px solid var(--rule);padding-top:18px}.list p{margin-top:8px;color:var(--mute);font-size:16px}
+@media(max-width:820px){.steps,.duo,.list{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap"><a class="brand" href="index.html">Valuation Desk</a><nav aria-label="Tools"><a href="screener.html">Screener</a><a href="dcf.html">DCF valuation</a><a href="https://pratikkalghatgi.github.io/">About</a></nav></div></header>
+<main>
+<section class="hero wrap">
+<p class="eyebrow reveal">Equity research, in your browser</p>
+<h1 class="reveal">Find quality.<br>Then price it.</h1>
+<p class="lead reveal">Screen the S&amp;P 500 for durable, fairly priced businesses, then see what one is worth with a clear discounted cash flow model.</p>
+<div class="ctas reveal"><a class="btn" href="screener.html">Open the screener</a><a class="btn ghost" href="dcf.html">Value a company</a></div>
+</section>
+
+<section class="sec soft"><div class="wrap">
+<h2 class="reveal">Two tools. One question.</h2>
+<p class="lead reveal" style="margin-top:14px">Is this a good business at a sensible price?</p>
+<div class="steps">
+<a class="card step reveal" href="screener.html"><div class="num">500<small>companies</small></div><h3>Screen for quality</h3><p>Start with ready made screens such as quality compounders or reasonable value, or set a few simple filters. Results land in one clean table.</p><span class="go">Open the screener</span></a>
+<a class="card step reveal" href="dcf.html"><div class="num">10<small>year forecast</small></div><h3>Value it with a DCF</h3><p>Pick a company, adjust growth and discount rate, and compare fair value with today's price across bear, base and bull cases.</p><span class="go">Open the DCF</span></a>
+</div></div></section>
+
+<section class="sec"><div class="wrap duo">
+<div><p class="eyebrow reveal">Screener</p><h2 class="reveal">Less filtering.<br>More signal.</h2><p class="lead reveal" style="margin-top:18px">No empty boxes to fill in. Pick a screen, read why it matters, and scan the companies that pass.</p></div>
+<div class="mock reveal" aria-hidden="true"><span class="pill on">Quality compounders</span><span class="pill">Reasonable value</span><span class="pill">Dividend</span>
+<table><thead><tr><th>Ticker</th><th>ROE</th><th>P/E</th><th>D/E</th></tr></thead><tbody><tr><td>MSFT</td><td>35%</td><td>33</td><td>0.3</td></tr><tr><td>V</td><td>48%</td><td>29</td><td>0.6</td></tr><tr><td>COST</td><td>31%</td><td>48</td><td>0.4</td></tr></tbody></table><p class="note" style="margin-top:10px">Illustration</p></div>
+</div></section>
+
+<section class="sec soft"><div class="wrap duo">
+<div class="mock reveal" aria-hidden="true"><div class="val"><div><span class="note">Fair value per share</span><br><b>$212</b></div><span class="badge">Undervalued 14%</span></div><div class="bar"><i style="width:82%"></i></div><p class="note" style="margin-top:10px">Price $186 against base case value. Illustration</p></div>
+<div><p class="eyebrow reveal">DCF valuation</p><h2 class="reveal">What is it<br>really worth?</h2><p class="lead reveal" style="margin-top:18px">Free cash flow, growth and a discount rate, turned into one number you can compare with the market price. Every assumption stays editable.</p></div>
+</div></section>
+
+<section class="sec"><div class="wrap">
+<h2 class="reveal" style="margin-bottom:40px">Where the numbers come from</h2>
+<div class="list">
+<div class="reveal"><h3>Prices</h3><p>Daily closing prices, refreshed every Sunday evening.</p></div>
+<div class="reveal"><h3>Company figures</h3><p>Revenue, operating margin, cash, debt and shares from each company's latest annual report on SEC EDGAR.</p></div>
+<div class="reveal"><h3>Universe</h3><p>The S&amp;P 500, with the constituent list refreshed every week.</p></div>
+</div></div></section>
+</main>
+<footer class="foot"><div class="wrap">Built by <a href="https://pratikkalghatgi.github.io/">Pratik Kalghatgi</a>. For education only, not investment advice.</div></footer>
+<script src="lab.js"></script>
+</body>
 </html>
