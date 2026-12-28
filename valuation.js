@@ -554,6 +554,11 @@ document.addEventListener("DOMContentLoaded", function () {
     return prefix + formatPercent(value, 1);
   }
 
+  function formatFactor(value) {
+    if (!Number.isFinite(value)) return "-";
+    return value.toFixed(4);
+  }
+
   function formatMultiple(value) {
     if (!Number.isFinite(value)) return "-";
     return formatNumber(value, 1) + "x";
@@ -804,7 +809,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (year <= 5) {
       return lerp(profile.growthStart, profile.growthMid, (year - 1) / 4);
     }
-    return lerp(profile.growthMid, profile.terminalGrowth, (year - 6) / 4);
+    return lerp(profile.growthMid, profile.terminalGrowth, (year - 5) / 5);
   }
 
   function validateProfile(profile) {
@@ -873,6 +878,8 @@ document.addEventListener("DOMContentLoaded", function () {
     return {
       rows: rows,
       fcff11: fcff11,
+      terminalValue: terminalValue,
+      terminalFactor: 1 / Math.pow(1 + waccDecimal, 10),
       pvForecast: pvForecast,
       pvTerminal: pvTerminal,
       enterpriseValue: enterpriseValue,
@@ -1094,7 +1101,7 @@ document.addEventListener("DOMContentLoaded", function () {
           formatNumber(row.fcff, 1) +
           "</td>" +
           "<td>" +
-          formatMultiple(row.pvFactor) +
+          formatFactor(row.pvFactor) +
           "</td>" +
           "<td>" +
           formatNumber(row.pvFcff, 1) +
@@ -1102,7 +1109,19 @@ document.addEventListener("DOMContentLoaded", function () {
           "</tr>"
         );
       })
-      .join("");
+      .join("") +
+      '<tr class="terminal-row"><td>Terminal value</td><td colspan="5">Year 11 FCFF ' +
+      formatNumber(result.fcff11, 1) +
+      " / (WACC minus terminal growth), discounted from year 10</td><td>" +
+      formatNumber(result.terminalValue, 1) +
+      "</td><td>" +
+      formatFactor(result.terminalFactor) +
+      "</td><td>" +
+      formatNumber(result.pvTerminal, 1) +
+      "</td></tr>" +
+      '<tr class="total-row"><td colspan="8"><strong>Enterprise value (sum of present values)</strong></td><td><strong>' +
+      formatNumber(result.enterpriseValue, 1) +
+      "</strong></td></tr>";
   }
 
   function renderWarnings(profile, result) {
