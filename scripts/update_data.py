@@ -143,7 +143,31 @@ def one_price(sym, fns):
     return sym, None
 
 
+FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
+
+
+def finnhub_prices(symbols):
+    """Free Finnhub plan: 60 calls a minute, so go one at a time."""
+    prices, missing = {}, []
+    for i, sym in enumerate(symbols):
+        try:
+            q = json.loads(get(f"https://finnhub.io/api/v1/quote?symbol={sym}&token={FINNHUB_KEY}", timeout=15))
+            if q.get("c"):
+                prices[sym] = (round(float(q["c"]), 2), datetime.fromtimestamp(q.get("t") or time.time(), timezone.utc).strftime("%Y-%m-%d"))
+            else:
+                missing.append(sym)
+        except Exception:  # noqa: BLE001
+            missing.append(sym)
+        time.sleep(1.05)
+        if (i + 1) % 100 == 0:
+            log(f"  finnhub {i + 1}/{len(symbols)}")
+    log(f"Prices (Finnhub): {len(prices)}/{len(symbols)} fetched; missing {missing[:20]}")
+    return prices
+
+
 def fetch_prices(symbols):
+    if FINNHUB_KEY:
+        return finnhub_prices(symbols)
     fns = probe_sources()
     if not fns:
         log("No price source answered; leaving prices unchanged.")
@@ -361,8 +385,8 @@ def main():
         if c["cik"]:
             m["cik"] = c["cik"]
         rows.append([c["t"], c["n"], c["s"], m])
-    if real < 300 and not prices:
-        log("No new prices or SEC figures; leaving the data files unchanged.")
+    if not prices:
+        log(f"SEC figures found for {real} companies, but no prices came back; leaving the data files unchanged.")
         return
     if real < 300:
         log(f"Only {real} companies got SEC figures; keeping the saved list and updating prices only.")
