@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", function () {
   const HERO_CHIPS = [
     "Featured U.S. company presets",
-    "S&P 500 auto-estimates",
+    "Starting figures from annual reports",
     "Bull / base / bear outputs",
     "10-year FCFF projection",
     "Editable margin of safety",
@@ -630,7 +630,9 @@ document.addEventListener("DOMContentLoaded", function () {
         };
       });
 
-    return featured.concat(remaining);
+    // Only companies with hand built starting figures are offered; the bulk snapshot uses sample data.
+    void remaining;
+    return featured;
   }
 
   function renderHeroChips() {
@@ -694,9 +696,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (marketRow) {
       next.name = marketRow.name || next.name;
       next.sector = marketRow.sector || next.sector;
-      if (toNumber(marketRow.fundamentals.price) != null) {
-        next.price = toNumber(marketRow.fundamentals.price);
-      }
     }
     return next;
   }
@@ -754,10 +753,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (FEATURED_COMPANIES[upper]) {
       return enrichFeaturedProfile(FEATURED_COMPANIES[upper], marketRow);
-    }
-
-    if (marketRow) {
-      return estimateProfileFromUniverse(marketRow);
     }
 
     return enrichFeaturedProfile(FEATURED_COMPANIES.AAPL, null);
@@ -1333,7 +1328,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dom.searchCompanyBtn.addEventListener("click", function () {
         const match = findBestMatch(dom.companySearch.value);
         if (!match) {
-          setQuoteStatus("No matching company found in the local catalog. Try another ticker or company name.", "error");
+          setQuoteStatus("This model covers " + Object.keys(FEATURED_COMPANIES).length + " large companies with hand built starting figures. Pick one from the list.", "error");
           return;
         }
         loadCompany(match.symbol);
