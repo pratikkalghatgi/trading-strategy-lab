@@ -1,5 +1,5 @@
-// S&P 500 universe — prices as of 2026-03-04 — 467 stocks
-// Run fetch_prices.py daily to get today's prices
+// S&P 500 universe, prices as of , fundamentals for fiscal 2024 from SEC EDGAR, 467 stocks
+// Refreshed weekly by scripts/update_data.py (GitHub Actions).
 window.SP500_UNIVERSE = [
 ["MMM","3M","Industrials",{"roe":22.4,"roce":14.2,"de":0.8,"sg":4.1,"eg":3.2,"div":6.1,"price":128.4,"pe":14.4,"pb":4.4,"mcap":70000}],
 ["AOS","A. O. Smith","Industrials",{"roe":28.1,"roce":21.4,"de":0.2,"sg":5.2,"eg":7.1,"div":1.8,"price":78.4,"pe":18.4,"pb":4.4,"mcap":12000}],
@@ -469,3 +469,4 @@ window.SP500_UNIVERSE = [
 ["ZBH","Zimmer Biomet","Health Care",{"roe":6.4,"roce":5.2,"de":0.4,"sg":4.8,"eg":6.4,"div":0.8,"price":108.4,"pe":18.4,"pb":1.8,"mcap":22400}],
 ["ZTS","Zoetis","Health Care",{"roe":38.4,"roce":28.4,"de":1.2,"sg":9.8,"eg":12.4,"div":0.8,"price":178.4,"pe":38.4,"pb":14.4,"mcap":82000}]
 ];
+window.SP500_META = {"pricesAsOf": "", "fiscalYear": 2024, "withSecData": 0, "count": 467};
