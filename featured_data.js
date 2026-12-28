@@ -8,7 +8,7 @@ window.FEATURED_LIVE = {
     "filed": "2026-11-03",
     "fiscalYearEnd": "2026-09-26",
     "operatingMargin": 33.0,
-    "price": 344.33,
+    "price": 344.6,
     "priceDate": "2026-12-28",
     "revenueB": 478.8,
     "sharesB": 14.532
@@ -19,18 +19,18 @@ window.FEATURED_LIVE = {
     "filed": "2026-02-06",
     "fiscalYearEnd": "2025-12-31",
     "operatingMargin": 11.2,
-    "price": 273.98,
+    "price": 274.16,
     "priceDate": "2026-12-28",
     "revenueB": 716.9,
     "sharesB": 10.813
   },
   "AVGO": {
     "cashB": 28.6,
-    "debtB": 57.2,
+    "debtB": 58.8,
     "filed": "2026-12-16",
     "fiscalYearEnd": "2026-11-01",
     "operatingMargin": 51.4,
-    "price": 399.94,
+    "price": 400.97,
     "priceDate": "2026-12-28",
     "revenueB": 106.5,
     "sharesB": 4.784
@@ -41,7 +41,7 @@ window.FEATURED_LIVE = {
     "filed": "2026-10-07",
     "fiscalYearEnd": "2026-08-30",
     "operatingMargin": 3.9,
-    "price": 1055.45,
+    "price": 1055.52,
     "priceDate": "2026-12-28",
     "revenueB": 303.2,
     "sharesB": 0.444
@@ -52,27 +52,27 @@ window.FEATURED_LIVE = {
     "filed": "2026-02-05",
     "fiscalYearEnd": "2025-12-31",
     "operatingMargin": 32.0,
-    "price": 290.47,
+    "price": 290.74,
     "priceDate": "2026-12-28",
     "revenueB": 402.8
   },
   "KO": {
     "cashB": 10.3,
-    "debtB": 1.5,
+    "debtB": 45.4,
     "filed": "2026-02-20",
     "fiscalYearEnd": "2025-12-31",
     "operatingMargin": 28.7,
-    "price": 95.05,
+    "price": 95.11,
     "priceDate": "2026-12-28",
     "revenueB": 47.9,
     "sharesB": 4.302
   },
   "LLY": {
     "cashB": 7.3,
-    "debtB": 40.9,
+    "debtB": 42.5,
     "filed": "2026-02-12",
     "fiscalYearEnd": "2025-12-31",
-    "price": 1348.57,
+    "price": 1349.3,
     "priceDate": "2026-12-28",
     "revenueB": 65.2,
     "sharesB": 0.941
@@ -83,7 +83,7 @@ window.FEATURED_LIVE = {
     "filed": "2026-01-29",
     "fiscalYearEnd": "2025-12-31",
     "operatingMargin": 41.4,
-    "price": 730.33,
+    "price": 730.35,
     "priceDate": "2026-12-28",
     "revenueB": 201.0
   },
@@ -93,7 +93,7 @@ window.FEATURED_LIVE = {
     "filed": "2026-07-29",
     "fiscalYearEnd": "2026-06-30",
     "operatingMargin": 46.8,
-    "price": 464.88,
+    "price": 464.93,
     "priceDate": "2026-12-28",
     "revenueB": 331.8,
     "sharesB": 7.426
@@ -104,7 +104,7 @@ window.FEATURED_LIVE = {
     "filed": "2026-02-25",
     "fiscalYearEnd": "2026-01-25",
     "operatingMargin": 60.4,
-    "price": 140.54,
+    "price": 140.99,
     "priceDate": "2026-12-28",
     "revenueB": 215.9,
     "sharesB": 24.0
@@ -115,13 +115,13 @@ window.FEATURED_LIVE = {
     "filed": "2026-03-13",
     "fiscalYearEnd": "2026-01-31",
     "operatingMargin": 4.2,
-    "price": 124.62,
+    "price": 124.79,
     "priceDate": "2026-12-28",
     "revenueB": 706.4,
     "sharesB": 7.918
   },
   "XOM": {
-    "price": 161.14,
+    "price": 161.17,
     "priceDate": "2026-12-28"
   }
 };
