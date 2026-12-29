@@ -86,7 +86,7 @@ function draw(){
  $('count').textContent=list.length+(list.length==1?' company':' companies');
  $('th').innerHTML='<tr>'+COLS.map(([k,l])=>`<th scope="col"${sort.k==k?` aria-sort="${sort.dir>0?'ascending':'descending'}"`:''}><button type="button" data-k="${k}">${l}${sort.k==k?(sort.dir>0?' \u2191':' \u2193'):''}</button></th>`).join('')+'</tr>';
  $('tb').innerHTML=list.length?list.map(r=>'<tr>'+COLS.map(([k])=>{
-  if(k=='t')return `<td>${featured[r.t]?`<a href="dcf.html#${esc(r.t)}" title="Open the DCF">${esc(r.t)}</a>`:esc(r.t)}</td>`;
+  if(k=='t')return `<td><a href="dcf.html#${esc(r.t)}" title="${featured[r.t]?'Open the DCF':'Open an estimated DCF'}">${esc(r.t)}</a></td>`;
   if(k=='n')return `<td class="co">${esc(r.n)}</td>`;if(k=='s')return `<td class="sector">${esc(r.s)}</td>`;
   const v=r.m[k];return `<td>${v==null?'<span class="na">n/a</span>':fmt[k](v)}</td>`}).join('')+'</tr>').join(''):`<tr><td colspan="${COLS.length}" class="empty">No company passes every filter. Try loosening one.</td></tr>`;
 }

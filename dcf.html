@@ -74,34 +74,49 @@ table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);
 <footer class="foot"><div class="wrap">Built by <a href="https://pratikkalghatgi.github.io/">Pratik Kalghatgi</a>. For education only, not investment advice.</div></footer>
 <script src="lab_data.js"></script>
 <script src="featured_data.js"></script>
+<script src="sp500_data.js"></script>
 <script src="lab.js"></script>
 <script>{
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const live=window.FEATURED_LIVE||{};
 const C=Object.fromEntries(Object.entries(window.LAB_FEATURED).map(([k,v])=>[k,Object.assign({},v,...['price','revenueB','operatingMargin','cashB','debtB','sharesB'].filter(f=>Number.isFinite((live[k]||{})[f])).map(f=>({[f]:live[k][f]})))]));
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+for(const [t,n,s,m0] of (window.SP500_UNIVERSE||[])){
+ if(C[t])continue;const m=m0||{};if(!(m.price>0))continue;
+ const sh=m.mcap>0?m.mcap/m.price/1000:0;
+ const ni=m.mcap>0&&m.pe>0?m.mcap/m.pe/1000:(m.mcap>0&&m.pb>0&&Number.isFinite(m.roe)?m.mcap/m.pb*m.roe/100/1000:null);
+ const g=clamp(Number.isFinite(m.sg)?m.sg:5,2,15),hasNet=Number.isFinite(m.netCashB),net=hasNet?m.netCashB:0;
+ const nm=n.replace(/[,.]?\s+(Inc|Corp|Co|Ltd|plc|N\.V)\.?$/i,'');
+ C[t]={symbol:t,name:n,est:true,price:m.price,sharesB:+sh.toFixed(3),cashB:+Math.max(net,0).toFixed(1),debtB:+Math.max(-net,0).toFixed(1),
+  fcfB:ni==null?0:+ni.toFixed(1),netIncomeB:ni,noNet:!hasNet,operatingMargin:m.opm,growthStart:+g.toFixed(1),growthMid:+Math.max(2.5,g*.6).toFixed(1),wacc:9,terminalGrowth:2.5,marginOfSafety:20,
+  description:ni==null?nm+' has no SEC filing figures in this week\u2019s data yet, so starting cash flow and shares are left for you to enter. The price is the latest close.'
+   :'Estimated model for '+nm+'. Starting cash flow is last fiscal year\u2019s net income from SEC filings, growth starts at its latest sales growth held between 2% and 15%, the discount rate is a standard 9% and the balance sheet shows net cash only. Change any input to make it your own.'}
+}
 const G1=[['fcf','Starting free cash flow ($B)',1],['g1','Growth, years 1 to 5 (%)',.5],['g2','Growth, years 6 to 10 (%)',.5],['tg','Terminal growth (%)',.1],['r','Discount rate (%)',.1],['mos','Margin of safety (%)',1]];
 const G2=[['price','Share price ($)',1],['shares','Shares outstanding (B)',.01],['cash','Cash and investments ($B)',1],['debt','Total debt ($B)',1]];
 const row=([k,l,s])=>`<div class="row"><label for="i_${k}">${l}</label><input type="number" id="i_${k}" step="${s}" inputmode="decimal"></div>`;
 $('g1').innerHTML=G1.map(row).join('');$('g2').innerHTML=G2.map(row).join('');
-$('co').innerHTML=Object.values(C).map(c=>`<option value="${c.symbol}">${esc(c.name)} (${c.symbol})</option>`).join('');
+const opt=c=>`<option value="${c.symbol}">${esc(c.name)} (${c.symbol})</option>`;const V=Object.values(C);
+$('co').innerHTML=`<optgroup label="Featured models">${V.filter(c=>!c.est).map(opt).join('')}</optgroup><optgroup label="All S&amp;P 500, estimated">${V.filter(c=>c.est).sort((a,b)=>a.name.localeCompare(b.name)).map(opt).join('')}</optgroup>`;
 let sym='AAPL',scen='base';
 const money=(v,d=1)=>(v<0?'\u2212$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const SC={bear:{g1:-3,g2:-2,r:1.2,tg:-.6},base:{g1:0,g2:0,r:0,tg:0},bull:{g1:2.5,g2:1.5,r:-.8,tg:.4}};
 function load(){
  const c=C[sym],s=SC[scen];
- const nopat=c.revenueB*c.operatingMargin/100*(1-c.taxRate/100),reinv=c.revenueB*c.growthStart/100/c.salesToCapital;
- const v={fcf:+(nopat-reinv).toFixed(1),g1:+(c.growthStart+s.g1).toFixed(1),g2:+(c.growthMid+s.g2).toFixed(1),tg:+Math.min(c.terminalGrowth+s.tg,c.wacc+s.r-1).toFixed(1),r:+(c.wacc+s.r).toFixed(1),mos:c.marginOfSafety,price:c.price,shares:c.sharesB,cash:c.cashB,debt:c.debtB};
+ const nopat=c.est?0:c.revenueB*c.operatingMargin/100*(1-c.taxRate/100),reinv=c.est?0:c.revenueB*c.growthStart/100/c.salesToCapital;
+ const v={fcf:c.est?c.fcfB:+(nopat-reinv).toFixed(1),g1:+(c.growthStart+s.g1).toFixed(1),g2:+(c.growthMid+s.g2).toFixed(1),tg:+Math.min(c.terminalGrowth+s.tg,c.wacc+s.r-1).toFixed(1),r:+(c.wacc+s.r).toFixed(1),mos:c.marginOfSafety,price:c.price,shares:c.sharesB,cash:c.cashB,debt:c.debtB};
  for(const k in v)$('i_'+k).value=v[k];
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===scen));
  $('co').value=sym;
- $('facts').innerHTML=[['Price',money(c.price,2)],['Market cap',money(c.price*c.sharesB,0)+'B'],['Net cash',money(c.cashB-c.debtB,1)+'B'],['Operating margin',c.operatingMargin.toFixed(1)+'%'],['Revenue',money(c.revenueB,0)+'B']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ const pc=x=>Number.isFinite(x)?x.toFixed(1)+'%':'n/a';$('facts').innerHTML=[['Price',money(c.price,2)],['Market cap',c.sharesB>0?money(c.price*c.sharesB,0)+'B':'n/a'],['Net cash',c.noNet?'n/a':money(c.cashB-c.debtB,1)+'B'],['Operating margin',pc(c.operatingMargin)],c.est?['Net income',c.netIncomeB==null?'n/a':money(c.netIncomeB,1)+'B']:['Revenue',money(c.revenueB,0)+'B']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
  const L=live[sym]||{};$('story').textContent=c.description+(L.fiscalYearEnd?' Figures from the fiscal year ended '+L.fiscalYearEnd+' (SEC EDGAR)'+(L.priceDate?'; price is the close on '+L.priceDate+'.':'.'):'');
  calc();
 }
 function calc(){
  const n=k=>+$('i_'+k).value||0;
  const fcf0=n('fcf'),g1=n('g1')/100,g2=n('g2')/100,tg=n('tg')/100,r=n('r')/100,mos=n('mos')/100,price=n('price'),sh=n('shares'),net=n('cash')-n('debt');
+ if(!(sh>0)||fcf0===0){$('fv').textContent='n/a';$('badge').textContent='Enter starting cash flow and shares to value this company';$('badge').className='badge fair';$('bridge').innerHTML='';$('tb').innerHTML='';return}
  if(r<=tg){$('fv').textContent='n/a';$('badge').textContent='Discount rate must exceed terminal growth';$('badge').className='badge fair';return}
  let f=fcf0,rows=[],sum=0;
  for(let y=1;y<=10;y++){const g=y<=5?g1:g2;f*=1+g;const df=1/(1+r)**y,pv=f*df;sum+=pv;rows.push([y,g,f,df,pv])}
