@@ -136,9 +136,13 @@ SUB_MAP = [
     ("Movies & Entertainment", "Entertainment"),
     ("Independent Power", "Power"), ("Renewable Electricity", "Green & Renewable Energy"),
     ("Real Estate Services", "Real Estate (Operations & Services)"),
+    ("Financial Exchanges & Data", "Information Services"), ("Specialized Consumer Services", "Business & Consumer Services"),
 ]
 
 FINANCIAL_SIC = range(6000, 6800)
+CAPTIVE_FINANCE = {"GM", "F", "CAT", "DE", "PCAR"}
+HOLD_HIGH, HOLD_LOW = 3.0, 1 / 3
+HELD = {}
 EXCLUDED_SECTORS = {"Utilities": "Utilities are valued on their regulated asset base and dividends; heavy building programs keep free cash flow negative in many years.",
                     "Real Estate": "Real estate companies are valued on funds from operations and property values; property purchases make free cash flow misleading."}
 FIN_REASON = "Banks, insurers, brokers and asset managers are valued on book value and earnings; their debt and deposits are raw material, not financing, so a free cash flow DCF does not fit."
@@ -300,13 +304,10 @@ def profile(cik):
         end = max(cash_dates)
         sec = max([instants(facts, c).get(end) or 0 for c in SECURITIES])
         debt = total_debt(facts, end)
-        fy_ends = sorted(rows_end for rows_end in cfo)
-        if fy_ends:
-            fy_debt = total_debt(facts, min(instants(facts, "LongTermDebtNoncurrent") or {fy_ends[-1]: 0}, key=lambda d: abs((date.fromisoformat(d) - date.fromisoformat(fy_ends[-1])).days)))
-            if debt == 0 and fy_debt > 0:
-                debt = fy_debt
+        fy_end = rows[-1]["fy"] if rows else None
+        fy_debt = total_debt(facts, fy_end) if fy_end else 0
         mi = instants(facts, "MinorityInterest").get(end) or 0
-        bs = {"date": end, "cash": cash_dates[end], "securities": sec, "debt": debt, "minority": mi}
+        bs = {"date": end, "cash": cash_dates[end], "securities": sec, "debt": debt, "fyDebt": fy_debt, "minority": mi}
     # shares: cover page of the latest filing, all classes summed
     sh = None
     items = facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
@@ -314,8 +315,21 @@ def profile(cik):
         last = max(it["end"] for it in items)
         accn = max(it["accn"] for it in items if it["end"] == last)
         sh = {"date": last, "val": sum(it["val"] for it in items if it["end"] == last and it["accn"] == accn)}
+    if sh and (TODAY - date.fromisoformat(sh["date"])).days > 280:
+        sh = None
     dil = annual_series(facts, ["WeightedAverageNumberOfDilutedSharesOutstanding"], unit="shares")
-    return {"years": rows, "bs": bs, "shares": sh, "diluted": dil.get(max(dil)) if dil else None}
+    dil = {k: v for k, v in dil.items() if v and v > 1e7}
+    q = {}
+    for it in facts.get("us-gaap", {}).get("WeightedAverageNumberOfDilutedSharesOutstanding", {}).get("units", {}).get("shares", []):
+        if "start" in it and 80 <= days(it) <= 100 and it.get("val", 0) > 1e7:
+            q[it["end"]] = it["val"]
+    if not sh and q and (TODAY - date.fromisoformat(max(q))).days <= 280:
+        sh = {"date": max(q), "val": q[max(q)], "kind": "diluted"}
+    concepts = None
+    if len(rows) < 3:
+        concepts = sorted(c for c, v in facts.get("us-gaap", {}).items() if re.search(r"Revenue|OperatingActivities|PropertyPlant|Capital|Sales", c)
+                          and any(it.get("form") == "10-K" for u in v.get("units", {}).values() for it in u))[:80]
+    return {"years": rows, "bs": bs, "shares": sh, "diluted": dil.get(max(dil)) if dil else None, "concepts": concepts}
 
 
 def sic_for(cik):
@@ -350,6 +364,8 @@ def value(fcf0, g1, g2, tg, r, net, shares):
 
 def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     """Returns (model, None) or (None, reason)."""
+    if t in CAPTIVE_FINANCE:
+        return None, "Has a large in house lending arm, so its debt and cash flow mix a finance company with a manufacturer, which a plain DCF misreads."
     if sector in EXCLUDED_SECTORS:
         return None, EXCLUDED_SECTORS[sector]
     if sic in FINANCIAL_SIC:
@@ -368,7 +384,8 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     margins = [y["fcff"] / y["rev"] for y in last3]
     if sum(1 for m in margins if m <= 0) >= 1 or latest["fcff"] <= 0:
         return None, "Free cash flow was negative in at least one of the last three years, so a cash flow DCF has no stable starting point."
-    w = 0.2 * margins[0] + 0.3 * margins[1] + 0.5 * margins[2]
+    hist = [y["fcff"] / y["rev"] for y in ys[-5:]]
+    w = sorted(hist)[len(hist) // 2] if len(hist) % 2 else sum(sorted(hist)[len(hist) // 2 - 1:len(hist) // 2 + 1]) / 2
     if max(margins) > 3 * min(margins):
         return None, "Free cash flow swung by more than three times over the last three years, too erratic for a reliable starting point."
     bs, sh = prof["bs"], prof["shares"]
@@ -379,15 +396,23 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     shares = sh["val"]
     if fh_shares and not (0.9 <= shares / fh_shares <= 1.1):
         return None, "Share counts from the SEC filing and from the market data provider differ by more than 10%, so per share value cannot be confirmed."
-    if prof["diluted"] and not (0.8 <= shares / prof["diluted"] <= 1.25):
-        return None, "The share count on the latest filing does not match last year's diluted shares, often a stock split or a multiple share class issue."
+    if prof["diluted"] and not (0.6 <= shares / prof["diluted"] <= 1.6):
+        return None, "The share count on the latest filing is far from last year's diluted shares, often a stock split or a multiple share class issue."
+    if prof["diluted"] and shares / prof["diluted"] > 1.15:
+        return None, "Shares outstanding rose more than 15% since the last annual report, usually a large acquisition paid in stock, so past cash flow no longer matches the company."
+    if bs["fyDebt"] and bs["debt"] > 1.5 * bs["fyDebt"] and bs["debt"] - bs["fyDebt"] > 1e9:
+        return None, "Debt rose more than 50% since the last annual report, usually to pay for a large acquisition whose cash flow is not in the history yet."
+    if bs["debt"] == 0 and latest["int"] > 2e8:
+        return None, "Debt could not be read from the latest balance sheet even though the company pays interest."
     if (TODAY - date.fromisoformat(bs["date"])).days > 280:
         return None, "The latest balance sheet on SEC EDGAR is more than nine months old."
     # growth: three year revenue CAGR (or two year if only three years are available)
     base = ys[-4] if len(ys) >= 4 else ys[-3]
     n = 3 if len(ys) >= 4 else 2
     cagr = ((latest["rev"] / base["rev"]) ** (1 / n) - 1) * 100
-    g1 = min(GROWTH_CAP, max(GROWTH_FLOOR, cagr))
+    yoy = (latest["rev"] / last3[-2]["rev"] - 1) * 100
+    graw = (cagr + yoy) / 2
+    g1 = min(GROWTH_CAP, max(GROWTH_FLOOR, graw))
     tg = TERMINAL_GROWTH
     g2 = (g1 + tg) / 2
     ind = industry_for(sub)
@@ -404,14 +429,19 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         "price": price, "sharesB": round(shares / 1e9, 4), "sharesDate": sh["date"],
         "cashB": round((bs["cash"] + bs["securities"]) / 1e9, 2), "debtB": round(bs["debt"] / 1e9, 2),
         "minorityB": round(bs["minority"] / 1e9, 2), "balanceDate": bs["date"],
-        "fcfB": round(fcf0 / 1e9, 3), "fcfMargin": round(w * 100, 2),
-        "growth": round(g1, 1), "growthRaw": round(cagr, 1), "growthMid": round(g2, 2), "terminalGrowth": tg,
+        "fcfB": round(fcf0 / 1e9, 3), "fcfMargin": round(w * 100, 2), "marginYears": len(hist), "sharesKind": sh.get("kind", "cover"),
+        "growth": round(g1, 1), "growthRaw": round(graw, 1), "cagr3": round(cagr, 1), "yoy": round(yoy, 1), "growthMid": round(g2, 2), "terminalGrowth": tg,
         "wacc": round(wacc, 2), "waccRaw": raw_wacc, "marginOfSafety": 15,
         "history": [{"fy": y["fy"], "revB": round(y["rev"] / 1e9, 2), "cfoB": round(y["cfo"] / 1e9, 2),
                      "capexB": round(y["capex"] / 1e9, 2), "intB": round(y["int"] / 1e9, 2), "tax": y["tax"],
                      "fcffB": round(y["fcff"] / 1e9, 2)} for y in last3],
         "fairValue": round(fv, 2), "evB": round(ev, 1),
     }
+    ratio = fv / price
+    if ratio > HOLD_HIGH or ratio < HOLD_LOW:
+        HELD[t] = model
+        return None, ("The model value is more than three times the share price" if ratio > HOLD_HIGH else "The model value is less than a third of the share price") + \
+            ". A gap that wide usually comes from something a plain DCF misses, such as a one off year, a business in transition or minority owners, so it is held back rather than shown."
     return model, None
 
 
@@ -468,6 +498,8 @@ def main():
         f"window.DCF_META = {json.dumps(out_meta)};\n"
         f"window.DCF_MODELS = {json.dumps(models, separators=(',', ':'), sort_keys=True)};\n"
         f"window.DCF_EXCLUDED = {json.dumps(excluded, separators=(',', ':'), sort_keys=True)};\n")
+    for t, mdl in HELD.items():
+        review[t]["held"] = mdl
     REVIEW_FILE.write_text(json.dumps(review, separators=(",", ":"), default=str))
     unmapped = sorted({v["sub"] for v in review.values() if v["sub"] and not industry_for(v["sub"])})
     log(f"Valued {len(models)}, left out {len(excluded)}. Unmapped sub industries: {unmapped}")
