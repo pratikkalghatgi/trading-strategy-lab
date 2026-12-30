@@ -21,7 +21,7 @@ Left out, with a reason: banks, insurers, brokers, asset managers and REITs
 (SIC 6000 to 6799), utilities, real estate, manufacturers with large lending
 arms, companies with negative or erratic cash flow, recent spin offs, large
 recent acquisitions, stale filings, debt or share counts that cannot be
-confirmed, and results more than three times or under a third of the price.
+confirmed, and results more than three times or under a quarter of the price.
 
 Standard library only. Needs SEC_USER_AGENT and FINNHUB_API_KEY in the
 environment (GitHub Actions secrets).
@@ -144,7 +144,7 @@ SUB_MAP = [
 FINANCIAL_SIC = range(6000, 6800)
 CAPTIVE_FINANCE = {"GM", "F", "CAT", "DE", "PCAR"}
 CARRIER_SUBS = ("Integrated Telecommunication", "Wireless Telecommunication", "Cable & Satellite", "Alternative Carriers")
-HOLD_HIGH, HOLD_LOW = 3.0, 1 / 3
+HOLD_HIGH, HOLD_LOW = 3.0, 0.25
 HELD = {}
 EXCLUDED_SECTORS = {"Utilities": "Utilities are valued on their regulated asset base and dividends; heavy building programs keep free cash flow negative in many years.",
                     "Real Estate": "Real estate companies are valued on funds from operations and property values; property purchases make free cash flow misleading."}
@@ -448,29 +448,29 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     # Industry averages from small groups are noisy, so pull halfway toward the market (a Blume style adjustment).
     blended = (raw_wacc + market) / 2 if raw_wacc else market
     wacc = min(WACC_CAP, max(WACC_FLOOR, blended))
-    fcf0 = w * latest["rev"]
-    net = bs["cash"] + bs["securities"] - bs["debt"] - bs["minority"]
-    fv, ev = value(fcf0 / 1e9, g1 / 100, g2 / 100, tg / 100, wacc / 100, net / 1e9, shares / 1e9)
-    if fv <= 0:
-        return None, "Debt is larger than the value of projected cash flow, so equity value per share comes out at or below zero."
+    # Round to what the page shows, then value from those exact numbers so page and screener agree.
+    g1, g2, wacc = round(g1, 1), round((round(g1, 1) + tg) / 2, 2), round(wacc, 2)
+    fcf_b = round(w * latest["rev"] / 1e9, 3)
+    cash_b, debt_b, mi_b = round((bs["cash"] + bs["securities"]) / 1e9, 2), round(bs["debt"] / 1e9, 2), round(bs["minority"] / 1e9, 2)
+    sh_b = round(shares / 1e9, 4)
+    fv, ev = value(fcf_b, g1 / 100, g2 / 100, tg / 100, wacc / 100, cash_b - debt_b - mi_b, sh_b)
     model = {
         "symbol": t, "name": name, "sector": sector, "subIndustry": sub, "industry": ind or "Total Market (without financials)",
         "featured": t in FEATURED,
-        "price": price, "sharesB": round(shares / 1e9, 4), "sharesDate": sh["date"],
-        "cashB": round((bs["cash"] + bs["securities"]) / 1e9, 2), "debtB": round(bs["debt"] / 1e9, 2),
-        "minorityB": round(bs["minority"] / 1e9, 2), "balanceDate": bs["date"],
-        "fcfB": round(fcf0 / 1e9, 3), "fcfMargin": round(w * 100, 2), "marginYears": len(hist), "sharesKind": sh.get("kind", "cover"),
-        "growth": round(g1, 1), "growthRaw": round(graw, 1), "cagr3": round(cagr, 1), "yoy": round(yoy, 1), "growthMid": round(g2, 2), "terminalGrowth": tg,
-        "wacc": round(wacc, 2), "waccRaw": raw_wacc, "waccBlend": round(blended, 2), "marginOfSafety": 15,
+        "price": price, "sharesB": sh_b, "sharesDate": sh["date"],
+        "cashB": cash_b, "debtB": debt_b, "minorityB": mi_b, "balanceDate": bs["date"],
+        "fcfB": fcf_b, "fcfMargin": round(w * 100, 2), "marginYears": len(hist), "sharesKind": sh.get("kind", "cover"),
+        "growth": g1, "growthRaw": round(graw, 1), "cagr3": round(cagr, 1), "yoy": round(yoy, 1), "growthMid": g2, "terminalGrowth": tg,
+        "wacc": wacc, "waccRaw": raw_wacc, "waccBlend": round(blended, 2), "marginOfSafety": 15,
         "history": [{"fy": y["fy"], "revB": round(y["rev"] / 1e9, 2), "cfoB": round(y["cfo"] / 1e9, 2),
                      "capexB": round(y["capex"] / 1e9, 2), "intB": round(y["int"] / 1e9, 2), "tax": y["tax"],
-                     "fcffB": round(y["fcff"] / 1e9, 2)} for y in last3],
+                     "fcffB": round(y["fcff"] / 1e9, 2)} for y in ys[-5:]],
         "fairValue": round(fv, 2), "evB": round(ev, 1),
     }
     ratio = fv / price
     if ratio > HOLD_HIGH or ratio < HOLD_LOW:
         HELD[t] = model
-        return None, ("The model value is more than three times the share price" if ratio > HOLD_HIGH else "The model value is less than a third of the share price") + \
+        return None, ("The model value is more than three times the share price" if ratio > HOLD_HIGH else "The model value is less than a quarter of the share price") + \
             ". A gap that wide usually comes from something a plain DCF misses, such as a one off year, a business in transition or minority owners, so it is held back rather than shown."
     return model, None
 
