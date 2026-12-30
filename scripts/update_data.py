@@ -228,6 +228,8 @@ def metrics(cik, price, f, old):
     cash = g("cash")
     if price:
         m["price"] = price
+    if price and sh and ni and ni > 0 and price * sh / ni > 1000:
+        ni = None  # a P/E above 1,000 means the filed net income figure was read wrong (wrong units or period)
     if price and sh:
         m["mcap"] = round(price * sh / 1e6)
         if ni and ni > 0:
