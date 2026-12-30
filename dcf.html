@@ -30,7 +30,7 @@
 .meter{position:relative;height:12px;background:#ffffff26;border-radius:6px;margin:26px 0 8px}
 .meter i{position:absolute;top:-5px;width:3px;height:22px;border-radius:2px}.meter .p{background:#fff}.meter .v{background:#7dd3a7}
 .legend{display:flex;justify-content:space-between;font-size:13px;color:#a1a1a6}
-.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}.split div{background:#ffffff14;border-radius:14px;padding:12px 14px}.split b{display:block;font-size:20px;font-weight:600}
+.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}.split div{background:#ffffff14;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}.split span{line-height:1.3}.split b{display:block;font-size:clamp(17px,1.7vw,20px);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
 .imp{margin-top:16px;color:#d2d2d7;font-size:14px;max-width:none}.off{background:var(--soft);border-radius:22px;padding:clamp(24px,3vw,36px);margin-top:32px}.off h3{margin-bottom:10px}.src p{margin-top:10px;color:var(--mute);font-size:15px}.src table{margin-top:6px}
 .block{margin-top:24px}.block h3{font-size:19px;margin-bottom:12px}
 #bridge{display:block;margin-top:18px}#bridge>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-bottom:1px solid var(--soft2);font-variant-numeric:tabular-nums}#bridge>div>span:first-child{color:var(--mute)}#bridge>div>span:last-child{text-align:right;white-space:nowrap;color:var(--ink)}#bridge>div.t{font-weight:600;border-bottom:0;padding-top:14px}#bridge>div.t>span{color:var(--ink)}
@@ -61,7 +61,7 @@ table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);
 <div class="result" aria-live="polite">
 <div class="top"><div><span>Fair value per share</span><div class="fv" id="fv"></div></div><span class="badge" id="badge"></span></div>
 <div class="meter" id="meter"><i class="p" id="mp"></i><i class="v" id="mv"></i></div><div class="legend"><span>Price <b id="lp" style="color:#fff"></b></span><span>Fair value <b id="lv" style="color:#7dd3a7"></b></span></div>
-<div class="split"><div><span>Upside to fair value</span><b id="up"></b></div><div><span>Buy below</span><b id="bb"></b></div><div><span>Growth the price implies</span><b id="ig"></b></div><div><span>Terminal value share</span><b id="tw"></b></div></div><p class="imp" id="imp"></p>
+<div class="split"><div><span>Upside to fair value</span><b id="up"></b></div><div><span>Buy below</span><b id="bb"></b></div><div><span>Yearly growth the price implies</span><b id="ig"></b></div><div><span>Terminal value share</span><b id="tw"></b></div></div><p class="imp" id="imp"></p>
 </div>
 <div class="card block bridge"><h3>From cash flow to value per share</h3><div id="bridge"></div></div>
 <div class="card block src"><h3>Where the numbers come from</h3><div class="scroll"><table><thead id="hh"></thead><tbody id="hb"></tbody></table></div><div id="notes"></div></div>
@@ -78,6 +78,6 @@ table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);
 <footer class="foot"><div class="wrap">Built by <a href="https://pratikkalghatgi.github.io/">Pratik Kalghatgi</a>. For education only, not investment advice.</div></footer>
 <script src="dcf_data.js?v=20261230"></script>
 <script src="lab.js?v=20261230"></script>
-<script src="dcf_page.js?v=20261230b"></script>
+<script src="dcf_page.js?v=20261230c"></script>
 </body>
 </html>

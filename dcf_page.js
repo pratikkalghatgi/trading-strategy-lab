@@ -91,7 +91,7 @@ function calc() {
   $('lp').textContent = money(price, 2); $('lv').textContent = money(fv, 2);
   $('up').textContent = (up >= 0 ? '+' : '\u2212') + Math.abs(up).toFixed(1) + '%'; $('bb').textContent = money(fv * (1 - mos), 2); $('tw').textContent = (d.pvtv / d.ev * 100).toFixed(0) + '%';
   const im = implied(fcf0, tg, r, net, sh, price);
-  $('ig').textContent = im.g != null ? pct(im.g * 100) + ' a year' : im.above ? 'Over 80% a year' : 'Below \u221230%';
+  $('ig').textContent = im.g != null ? pct(im.g * 100) : im.above ? 'Over 80%' : 'Below \u221230%';
   $('imp').textContent = im.g != null ? `To be worth today's price, free cash flow would need to grow about ${pct(im.g * 100)} a year for five years, then ${pct((im.g + tg) / 2 * 100)} for five more, against ${pct(g1 * 100)} in this case.` : '';
   $('bridge').innerHTML = [['Present value of years 1 to 10', d.sum], ['Terminal value', d.tv], ['Present value of terminal value', d.pvtv], ['Enterprise value', d.ev], [net >= 0 ? 'Plus net cash' : 'Less net debt and minority interest', net], ['Equity value', d.eq]]
     .map(([l, v]) => `<div><span>${l}</span><span>${money(v, 1)}B</span></div>`).join('') + `<div class="t"><span>Fair value per share</span><span>${money(fv, 2)}</span></div>`;
