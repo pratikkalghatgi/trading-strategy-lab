@@ -4,9 +4,10 @@
 Method (same for every company, so results are comparable and auditable):
   Free cash flow to the firm (FCFF) = operating cash flow - capital spending
                                        + interest expense x (1 - tax rate)
-  Starting FCFF = weighted FCFF margin of the last three fiscal years
-                  (50% latest, 30% prior, 20% the year before) x latest revenue
-  Growth, years 1 to 5 = three year revenue CAGR, held between 0% and 15%
+  Starting FCFF = median FCFF margin of the last five fiscal years (at least
+                  three) x latest revenue, so one off years do not drive it
+  Growth, years 1 to 5 = average of the three year revenue CAGR and the latest
+                  year's revenue growth, held between 0% and 15%
   Growth, years 6 to 10 = halfway between that and terminal growth
   Terminal growth = 2.5%
   Discount rate = Damodaran's January 2026 cost of capital for the company's
@@ -17,9 +18,10 @@ Method (same for every company, so results are comparable and auditable):
                          checked against Finnhub)
 
 Left out, with a reason: banks, insurers, brokers, asset managers and REITs
-(SIC 6000 to 6799), utilities, companies with negative or erratic cash flow,
-recent spin offs or reshaped businesses, stale filings and share counts that
-two sources do not agree on.
+(SIC 6000 to 6799), utilities, real estate, manufacturers with large lending
+arms, companies with negative or erratic cash flow, recent spin offs, large
+recent acquisitions, stale filings, debt or share counts that cannot be
+confirmed, and results more than three times or under a third of the price.
 
 Standard library only. Needs SEC_USER_AGENT and FINNHUB_API_KEY in the
 environment (GitHub Actions secrets).
@@ -267,6 +269,7 @@ def total_debt(facts, end):
         z("LongTermDebtNoncurrent") + z("DebtCurrent"),
         z("LongTermDebtAndCapitalLeaseObligations") + z("LongTermDebtAndCapitalLeaseObligationsCurrent") + short,
         z("DebtLongtermAndShorttermCombinedAmount"),
+        z("LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities") + short,
         notes + short,
         z("LongTermDebtNoncurrent") + z("DebtCurrent") + z("OperatingLeaseLiabilityNoncurrent") * 0,
         z("LongTermDebtNoncurrent") + z("LongTermDebtCurrent") + z("ShortTermBorrowings") + z("CommercialPaper"),
@@ -391,7 +394,7 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         return None, "No current price came back this week."
     ys = prof["years"]
     if len(ys) < 3:
-        return None, "Fewer than three years of annual cash flow figures on SEC EDGAR, often because the company is newly listed or recently spun off."
+        return None, "Three full years of revenue, operating cash flow and capital spending could not be read from SEC EDGAR's structured data, usually because the company is newly listed or spun off, or files capital spending under its own label."
     last3 = ys[-3:]
     latest = last3[-1]
     if (TODAY - date.fromisoformat(latest["fy"])).days > 460:
@@ -418,8 +421,8 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     if prof["diluted"] and shares / prof["diluted"] > 1.15:
         return None, "Shares outstanding rose more than 15% since the last annual report, usually a large acquisition paid in stock, so past cash flow no longer matches the company."
     gw, gw0 = bs.get("goodwill"), bs.get("fyGoodwill")
-    if gw and gw0 and gw > 1.3 * gw0 and gw - gw0 > 1e9:
-        return None, "Goodwill rose more than 30% since the last annual report, a sign of a large acquisition whose cash flow is not in the history yet."
+    if gw and gw0 and gw > 1.3 * gw0 and gw - gw0 > 0.1 * price * shares:
+        return None, "Goodwill jumped since the last annual report by more than a tenth of the company's market value, a sign of a large acquisition whose cash flow is not in the history yet."
     debt_seen = max(bs["debt"], bs["fyDebt"] or 0)
     if latest["int"] > 1e8 and debt_seen < latest["int"] / 0.15:
         return None, "Debt on the latest balance sheet looks incomplete next to the interest the company pays, so it could not be read reliably."
