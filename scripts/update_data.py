@@ -9,8 +9,7 @@
    (one request per concept covers every filer), turned into P/E, P/B, ROE,
    ROCE, ROIC, operating margin, sales and earnings growth, debt to equity and
    dividend yield.
-4. Featured DCF companies: revenue, margin, cash, debt and shares from each
-   company's latest 10-K (EDGAR company facts) plus the latest close.
+4. DCF inputs are built afterwards by scripts/build_dcf.py.
 
 Standard library only. Anything that fails keeps its previous value.
 """
@@ -22,8 +21,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 UNIVERSE_FILE = ROOT / "sp500_data.js"
-FEATURED_FILE = ROOT / "featured_data.js"
-FEATURED = ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "AVGO", "LLY", "COST", "WMT", "KO", "XOM"]
 SEC_UA = os.environ.get("SEC_USER_AGENT") or "ValuationDesk weekly data updater (github.com/pratikkalghatgi/trading-strategy-lab)"
 WEB_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
@@ -261,91 +258,6 @@ def metrics(cik, price, f, old):
     return m
 
 
-# ---------- featured DCF companies ----------
-def annual(facts, concepts):
-    """Latest full year 10-K value across all the given concepts (companies switch tags over time)."""
-    best = None
-    for rank, c in enumerate(concepts):
-        for it in facts.get("us-gaap", {}).get(c, {}).get("units", {}).get("USD", []):
-            if it.get("form") in ("10-K", "10-K/A") and "start" in it and \
-                    350 <= (date.fromisoformat(it["end"]) - date.fromisoformat(it["start"])).days <= 380:
-                key = (it["end"], -rank, it.get("filed", ""))
-                if best is None or key > best[0]:
-                    best = (key, it)
-    return best[1] if best else None
-
-
-def instant(facts, concept, end, tax="us-gaap", unit="USD"):
-    vals = [it["val"] for it in facts.get(tax, {}).get(concept, {}).get("units", {}).get(unit, []) if it.get("end") == end and "start" not in it]
-    return vals[-1] if vals else None
-
-
-def edgar_profile(cik):
-    facts = json.loads(get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", ua=SEC_UA, timeout=60))["facts"]
-    rev = annual(facts, ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet"])
-    if not rev:
-        return None
-    end = rev["end"]
-    op = annual(facts, ["OperatingIncomeLoss"])
-    cash = (instant(facts, "CashAndCashEquivalentsAtCarryingValue", end) or 0) + \
-        (instant(facts, "MarketableSecuritiesCurrent", end) or instant(facts, "ShortTermInvestments", end) or 0)
-    debt = max(instant(facts, "LongTermDebt", end) or 0,
-               (instant(facts, "LongTermDebtNoncurrent", end) or 0) + (instant(facts, "LongTermDebtCurrent", end) or 0),
-               (instant(facts, "LongTermDebtAndCapitalLeaseObligations", end) or 0) +
-               (instant(facts, "LongTermDebtAndCapitalLeaseObligationsCurrent", end) or 0),
-               instant(facts, "DebtLongtermAndShorttermCombinedAmount", end) or 0)
-    debt += instant(facts, "CommercialPaper", end) or instant(facts, "ShortTermBorrowings", end) or 0
-    out = {"fiscalYearEnd": end, "filed": rev.get("filed"), "revenueB": round(rev["val"] / 1e9, 1)}
-    if op and op["end"] == end:
-        out["operatingMargin"] = round(op["val"] / rev["val"] * 100, 1)
-    if cash:
-        out["cashB"] = round(cash / 1e9, 1)
-    if debt:
-        out["debtB"] = round(debt / 1e9, 1)
-    items = facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
-    if items:
-        last = max(it["end"] for it in items)
-        accn = max(it["accn"] for it in items if it["end"] == last)
-        out["sharesB"] = round(sum(it["val"] for it in items if it["end"] == last and it["accn"] == accn) / 1e9, 3)
-    return out
-
-
-def plausible(old, new, factor=3.0):
-    return old in (None, 0) or new is None or 1 / factor <= new / old <= factor
-
-
-def update_featured(prices, ciks):
-    old = {}
-    if FEATURED_FILE.exists():
-        m = re.search(r"window\.FEATURED_LIVE\s*=\s*(\{[\s\S]*?\});", FEATURED_FILE.read_text())
-        old = json.loads(m.group(1)) if m else {}
-    new = {s: dict(old.get(s, {})) for s in FEATURED}
-    for sym in FEATURED:
-        e = new[sym]
-        if sym in prices:
-            e["price"], e["priceDate"] = prices[sym]
-        cik = ciks.get(sym)
-        if not cik:
-            continue
-        try:
-            prof = edgar_profile(cik)
-        except Exception as ex:  # noqa: BLE001
-            log(f"  EDGAR {sym} failed: {ex}")
-            continue
-        time.sleep(0.2)
-        if prof:
-            for k in ("revenueB", "operatingMargin", "cashB", "debtB", "sharesB", "fiscalYearEnd", "filed"):
-                e.pop(k, None)
-            e.update(prof)
-        log(f"  {sym}: {prof}")
-    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    FEATURED_FILE.write_text(
-        "// Featured DCF company figures, refreshed weekly by scripts/update_data.py.\n"
-        "// Prices: latest daily close. Revenue, margin, cash, debt and shares: latest 10-K on SEC EDGAR.\n"
-        f"window.FEATURED_LIVE_UPDATED = \"{stamp}\";\n"
-        f"window.FEATURED_LIVE = {json.dumps(new, indent=2, sort_keys=True)};\n")
-
-
 def main():
     saved = load_saved()
     saved_map = {r[0]: r for r in saved}
@@ -363,7 +275,7 @@ def main():
         sec_ciks = {}
     for c in cons:
         c["cik"] = c.get("cik") or sec_ciks.get(c["t"])
-    symbols = list(dict.fromkeys(FEATURED + [c["t"] for c in cons]))
+    symbols = list(dict.fromkeys(c["t"] for c in cons))
     prices = fetch_prices(symbols)
     if len(prices) < len(symbols) * 0.6:
         log("Too few prices came back; keeping last week's prices.")
@@ -408,7 +320,6 @@ def main():
     lines.append(f"window.SP500_META = {json.dumps({'pricesAsOf': as_of, 'fiscalYear': year, 'withSecData': real, 'count': len(rows)})};")
     UNIVERSE_FILE.write_text("\n".join(lines) + "\n")
     log(f"Universe: {len(rows)} stocks, {real} with SEC figures, prices as of {as_of}")
-    update_featured(prices, sec_ciks)
 
 
 if __name__ == "__main__":

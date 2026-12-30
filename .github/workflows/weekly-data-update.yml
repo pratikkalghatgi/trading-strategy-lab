@@ -17,7 +17,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -27,11 +27,17 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
         run: python3 -u scripts/update_data.py
 
+      - name: Rebuild DCF inputs from SEC filings
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: python3 -u scripts/build_dcf.py
+
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898475+github-actions[bot]@users.noreply.github.com"
-          git add sp500_data.js featured_data.js
+          git add sp500_data.js dcf_data.js
           if git diff --cached --quiet; then
             echo "No data changes this week."
           else
