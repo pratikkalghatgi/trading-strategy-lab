@@ -11,7 +11,7 @@ Method (same for every company, so results are comparable and auditable):
   Growth, years 6 to 10 = halfway between that and terminal growth
   Terminal growth = 2.5%
   Discount rate = Damodaran's January 2026 cost of capital for the company's
-                  industry, held between 7% and 11%
+                  industry, averaged with the market's 7.72%, held between 7% and 10%
   Equity value = enterprise value + cash and short term investments
                  - total debt - noncontrolling interest
   Fair value per share = equity value / shares outstanding (SEC cover page,
@@ -40,7 +40,7 @@ WEB_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko)
 FINNHUB_KEY = os.environ.get("FINNHUB_API_KEY", "").strip()
 FEATURED = ["AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "AVGO", "LLY", "COST", "WMT", "KO", "XOM"]
 TERMINAL_GROWTH = 2.5
-WACC_FLOOR, WACC_CAP = 7.0, 11.0
+WACC_FLOOR, WACC_CAP = 7.0, 10.0
 GROWTH_FLOOR, GROWTH_CAP = 0.0, 15.0
 TODAY = date.today()
 
@@ -444,7 +444,10 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     g2 = (g1 + tg) / 2
     ind = industry_for(sub)
     raw_wacc = DAMODARAN.get(ind) if ind else None
-    wacc = min(WACC_CAP, max(WACC_FLOOR, raw_wacc if raw_wacc else DAMODARAN["Total Market (without financials)"]))
+    market = DAMODARAN["Total Market (without financials)"]
+    # Industry averages from small groups are noisy, so pull halfway toward the market (a Blume style adjustment).
+    blended = (raw_wacc + market) / 2 if raw_wacc else market
+    wacc = min(WACC_CAP, max(WACC_FLOOR, blended))
     fcf0 = w * latest["rev"]
     net = bs["cash"] + bs["securities"] - bs["debt"] - bs["minority"]
     fv, ev = value(fcf0 / 1e9, g1 / 100, g2 / 100, tg / 100, wacc / 100, net / 1e9, shares / 1e9)
@@ -458,7 +461,7 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         "minorityB": round(bs["minority"] / 1e9, 2), "balanceDate": bs["date"],
         "fcfB": round(fcf0 / 1e9, 3), "fcfMargin": round(w * 100, 2), "marginYears": len(hist), "sharesKind": sh.get("kind", "cover"),
         "growth": round(g1, 1), "growthRaw": round(graw, 1), "cagr3": round(cagr, 1), "yoy": round(yoy, 1), "growthMid": round(g2, 2), "terminalGrowth": tg,
-        "wacc": round(wacc, 2), "waccRaw": raw_wacc, "marginOfSafety": 15,
+        "wacc": round(wacc, 2), "waccRaw": raw_wacc, "waccBlend": round(blended, 2), "marginOfSafety": 15,
         "history": [{"fy": y["fy"], "revB": round(y["rev"] / 1e9, 2), "cfoB": round(y["cfo"] / 1e9, 2),
                      "capexB": round(y["capex"] / 1e9, 2), "intB": round(y["int"] / 1e9, 2), "tax": y["tax"],
                      "fcffB": round(y["fcff"] / 1e9, 2)} for y in last3],
@@ -517,7 +520,7 @@ def main():
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     out_meta = {"built": stamp, "pricesAsOf": meta.get("pricesAsOf"), "valued": len(models), "excluded": len(excluded),
                 "terminalGrowth": TERMINAL_GROWTH, "waccSource": "Damodaran, cost of capital by industry, US, January 2026",
-                "waccFloor": WACC_FLOOR, "waccCap": WACC_CAP, "growthFloor": GROWTH_FLOOR, "growthCap": GROWTH_CAP}
+                "waccMarket": DAMODARAN["Total Market (without financials)"], "waccFloor": WACC_FLOOR, "waccCap": WACC_CAP, "growthFloor": GROWTH_FLOOR, "growthCap": GROWTH_CAP}
     OUT_FILE.write_text(
         "// DCF inputs for every S&P 500 company the method can value soundly. Built by scripts/build_dcf.py\n"
         "// from SEC EDGAR filings (cash flow, balance sheet, shares), Finnhub prices and share counts, and\n"
