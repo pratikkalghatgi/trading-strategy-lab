@@ -244,8 +244,11 @@ def match_year(series, end, tol=20):
 REV = ["RevenueFromContractWithCustomerExcludingAssessedTax", "Revenues", "SalesRevenueNet",
        "RevenueFromContractWithCustomerIncludingAssessedTax", "SalesRevenueGoodsNet"]
 CFO = ["NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"]
-CAPEX = ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets",
-         "PaymentsForCapitalImprovements", "PaymentsToAcquireOtherPropertyPlantAndEquipment"]
+CAPEX_SETS = [["PaymentsToAcquirePropertyPlantAndEquipment"], ["PaymentsToAcquireProductiveAssets"], ["PaymentsForCapitalImprovements"],
+              ["PaymentsToAcquireOilAndGasPropertyAndEquipment", "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
+              ["PaymentsToExploreAndDevelopOilAndGasProperties", "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
+              ["PaymentsToAcquireOilAndGasProperty", "PaymentsToExploreAndDevelopOilAndGasProperties", "PaymentsToAcquireOtherPropertyPlantAndEquipment"],
+              ["PaymentsToAcquireOtherPropertyPlantAndEquipment"]]
 SOFTWARE = ["PaymentsToDevelopSoftware", "PaymentsForSoftware"]
 INTEREST = ["InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt", "InterestAndDebtExpense",
             "InterestExpenseNet", "InterestPaidNet"]
@@ -283,7 +286,7 @@ def profile(cik):
     facts = json.loads(get(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", ua=SEC_UA, timeout=90))["facts"]
     rev = annual_series(facts, REV)
     cfo = annual_series(facts, CFO)
-    capex = annual_series(facts, CAPEX)
+    capex_sets = [[annual_series(facts, [c]) for c in group] for group in CAPEX_SETS]
     soft = annual_series(facts, SOFTWARE)
     intr = annual_series(facts, INTEREST)
     tax = annual_series(facts, TAX)
@@ -292,7 +295,14 @@ def profile(cik):
     years = [y for y in years if y >= (TODAY.replace(year=TODAY.year - 6)).isoformat()]
     rows = []
     for y in years:
-        r, c, k = match_year(rev, y), cfo[y], match_year(capex, y)
+        r, c = match_year(rev, y), cfo[y]
+        # Companies split capital spending across tags; take the largest complete reading so none is missed.
+        k = None
+        for group in capex_sets:
+            vals = [match_year(ser, y) for ser in group]
+            if vals[0] is not None:
+                tot = sum(v or 0 for v in vals)
+                k = tot if k is None else max(k, tot)
         if not r or r <= 0 or k is None:
             continue
         i = match_year(intr, y) or 0
@@ -342,6 +352,17 @@ def profile(cik):
             q[it["end"]] = it["val"]
     if not sh and q and (TODAY - date.fromisoformat(max(q))).days <= 280:
         sh = {"date": max(q), "val": q[max(q)], "kind": "diluted"}
+    qrev = {}
+    for c in REV:
+        for it in facts.get("us-gaap", {}).get(c, {}).get("units", {}).get("USD", []):
+            if "start" in it and 80 <= days(it) <= 100 and it.get("form", "").startswith("10-"):
+                qrev.setdefault(it["end"], it["val"])
+    qcheck = None
+    if qrev:
+        qe = max(qrev)
+        prior = match_year({k: v for k, v in qrev.items() if k != qe}, (date.fromisoformat(qe).replace(year=date.fromisoformat(qe).year - 1)).isoformat())
+        if prior:
+            qcheck = {"end": qe, "ratio": qrev[qe] / prior}
     concepts = None
     if len(rows) < 4:
         concepts = {}
@@ -350,7 +371,7 @@ def profile(cik):
                 ser = annual_series(facts, [c]) or annual_series(facts, [c], unit="shares")
                 if ser:
                     concepts[c] = {k: ser[k] for k in sorted(ser)[-4:]}
-    return {"years": rows, "bs": bs, "shares": sh, "diluted": dil.get(max(dil)) if dil else None, "concepts": concepts}
+    return {"years": rows, "bs": bs, "shares": sh, "diluted": dil.get(max(dil)) if dil else None, "concepts": concepts, "qcheck": qcheck}
 
 
 def sic_for(cik):
@@ -404,6 +425,9 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         return None, "The latest annual report on SEC EDGAR is more than 15 months old."
     if latest["rev"] < 0.75 * last3[-2]["rev"]:
         return None, "Revenue fell more than 25% in the latest year, usually a spin off or a large sale, so past cash flow does not describe the business that is left."
+    qc = prof.get("qcheck")
+    if qc and qc["end"] > latest["fy"] and qc["ratio"] < 0.7:
+        return None, "Revenue in the latest quarter is more than 30% below the same quarter a year earlier, usually after a spin off or a sale, so past cash flow does not describe the business that is left."
     margins = [y["fcff"] / y["rev"] for y in last3]
     if sum(1 for m in margins if m <= 0) >= 1 or latest["fcff"] <= 0:
         return None, "Free cash flow was negative in at least one of the last three years, so a cash flow DCF has no stable starting point."
