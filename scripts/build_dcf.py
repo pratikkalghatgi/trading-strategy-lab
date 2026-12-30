@@ -143,6 +143,7 @@ SUB_MAP = [
 
 FINANCIAL_SIC = range(6000, 6800)
 CAPTIVE_FINANCE = {"GM", "F", "CAT", "DE", "PCAR"}
+CARRIER_SUBS = ("Integrated Telecommunication", "Wireless Telecommunication", "Cable & Satellite", "Alternative Carriers")
 HOLD_HIGH, HOLD_LOW = 3.0, 1 / 3
 HELD = {}
 EXCLUDED_SECTORS = {"Utilities": "Utilities are valued on their regulated asset base and dividends; heavy building programs keep free cash flow negative in many years.",
@@ -388,6 +389,8 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         return None, "Has a large in house lending arm, so its debt and cash flow mix a finance company with a manufacturer, which a plain DCF misreads."
     if sector in EXCLUDED_SECTORS:
         return None, EXCLUDED_SECTORS[sector]
+    if any(k in (sub or "") for k in CARRIER_SUBS):
+        return None, "Phone and cable carriers buy spectrum and pay for equipment on credit outside capital spending, so reported free cash flow overstates what owners keep."
     if sic in FINANCIAL_SIC:
         return None, FIN_REASON
     if not price:
