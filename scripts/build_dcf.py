@@ -260,12 +260,16 @@ def total_debt(facts, end):
     g = lambda c: instants(facts, c).get(end)  # noqa: E731
     z = lambda c: g(c) or 0  # noqa: E731
     short = max(z("ShortTermBorrowings"), z("CommercialPaper"), z("OtherShortTermBorrowings"))
+    notes = z("NotesPayable") or (z("LongTermNotesPayable") + z("NotesPayableCurrent")) or z("SeniorNotes") or z("SeniorLongTermNotes")
     cands = [
         z("LongTermDebt") + short,
         z("LongTermDebtNoncurrent") + z("LongTermDebtCurrent") + short,
         z("LongTermDebtNoncurrent") + z("DebtCurrent"),
         z("LongTermDebtAndCapitalLeaseObligations") + z("LongTermDebtAndCapitalLeaseObligationsCurrent") + short,
         z("DebtLongtermAndShorttermCombinedAmount"),
+        notes + short,
+        z("LongTermDebtNoncurrent") + z("DebtCurrent") + z("OperatingLeaseLiabilityNoncurrent") * 0,
+        z("LongTermDebtNoncurrent") + z("LongTermDebtCurrent") + z("ShortTermBorrowings") + z("CommercialPaper"),
         z("LongTermDebtNoncurrent") + z("LongTermDebtCurrent") + z("FinanceLeaseLiabilityNoncurrent") + z("FinanceLeaseLiabilityCurrent") + short,
     ]
     return max(cands)
@@ -307,7 +311,16 @@ def profile(cik):
         fy_end = rows[-1]["fy"] if rows else None
         fy_debt = total_debt(facts, fy_end) if fy_end else 0
         mi = instants(facts, "MinorityInterest").get(end) or 0
-        bs = {"date": end, "cash": cash_dates[end], "securities": sec, "debt": debt, "fyDebt": fy_debt, "minority": mi}
+        gw = instants(facts, "Goodwill")
+        bs = {"date": end, "cash": cash_dates[end], "securities": sec, "debt": debt, "fyDebt": fy_debt, "minority": mi,
+              "goodwill": gw.get(end), "fyGoodwill": gw.get(fy_end) if fy_end else None}
+        dump = {}
+        for c, v in facts.get("us-gaap", {}).items():
+            if re.search(r"Debt|Notes|Borrow|FinanceLease|Securities|ShortTermInvest|MinorityInterest|Goodwill|^Cash", c):
+                vals = instants(facts, c)
+                if end in vals or (fy_end and fy_end in vals):
+                    dump[c] = [vals.get(end), vals.get(fy_end)]
+        bs["dump"] = dump
     # shares: cover page of the latest filing, all classes summed
     sh = None
     items = facts.get("dei", {}).get("EntityCommonStockSharesOutstanding", {}).get("units", {}).get("shares", [])
@@ -326,9 +339,13 @@ def profile(cik):
     if not sh and q and (TODAY - date.fromisoformat(max(q))).days <= 280:
         sh = {"date": max(q), "val": q[max(q)], "kind": "diluted"}
     concepts = None
-    if len(rows) < 3:
-        concepts = sorted(c for c, v in facts.get("us-gaap", {}).items() if re.search(r"Revenue|OperatingActivities|PropertyPlant|Capital|Sales", c)
-                          and any(it.get("form") == "10-K" for u in v.get("units", {}).values() for it in u))[:80]
+    if len(rows) < 4:
+        concepts = {}
+        for c in facts.get("us-gaap", {}):
+            if re.search(r"Revenue|OperatingActivities|PropertyPlant|Capital|Sales|Interest|IncomeTax|Shares", c):
+                ser = annual_series(facts, [c]) or annual_series(facts, [c], unit="shares")
+                if ser:
+                    concepts[c] = {k: ser[k] for k in sorted(ser)[-4:]}
     return {"years": rows, "bs": bs, "shares": sh, "diluted": dil.get(max(dil)) if dil else None, "concepts": concepts}
 
 
@@ -400,10 +417,14 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
         return None, "The share count on the latest filing is far from last year's diluted shares, often a stock split or a multiple share class issue."
     if prof["diluted"] and shares / prof["diluted"] > 1.15:
         return None, "Shares outstanding rose more than 15% since the last annual report, usually a large acquisition paid in stock, so past cash flow no longer matches the company."
-    if bs["fyDebt"] and bs["debt"] > 1.5 * bs["fyDebt"] and bs["debt"] - bs["fyDebt"] > 1e9:
-        return None, "Debt rose more than 50% since the last annual report, usually to pay for a large acquisition whose cash flow is not in the history yet."
-    if bs["debt"] == 0 and latest["int"] > 2e8:
-        return None, "Debt could not be read from the latest balance sheet even though the company pays interest."
+    gw, gw0 = bs.get("goodwill"), bs.get("fyGoodwill")
+    if gw and gw0 and gw > 1.3 * gw0 and gw - gw0 > 1e9:
+        return None, "Goodwill rose more than 30% since the last annual report, a sign of a large acquisition whose cash flow is not in the history yet."
+    debt_seen = max(bs["debt"], bs["fyDebt"] or 0)
+    if latest["int"] > 1e8 and debt_seen < latest["int"] / 0.15:
+        return None, "Debt on the latest balance sheet looks incomplete next to the interest the company pays, so it could not be read reliably."
+    if bs["fyDebt"] and bs["debt"] < 0.4 * bs["fyDebt"]:
+        return None, "Debt on the latest balance sheet is less than half of the year end figure, so it could not be confirmed."
     if (TODAY - date.fromisoformat(bs["date"])).days > 280:
         return None, "The latest balance sheet on SEC EDGAR is more than nine months old."
     # growth: three year revenue CAGR (or two year if only three years are available)
