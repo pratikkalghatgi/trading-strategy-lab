@@ -1,0 +1,28 @@
+name: DCF build (review branch)
+
+on:
+  push:
+    branches: [dcf-rebuild]
+    paths: [scripts/build_dcf.py, .github/workflows/dcf-build.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build DCF inputs
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: python3 -u scripts/build_dcf.py
+      - name: Commit results to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898475+github-actions[bot]@users.noreply.github.com"
+          git add dcf_data.js scripts/dcf_review.json
+          git commit -m "DCF build $(date -u +%Y-%m-%dT%H:%M)" || exit 0
+          git push
