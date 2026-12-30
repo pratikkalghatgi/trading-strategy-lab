@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="lab.css?v=20261229">
+<link rel="stylesheet" href="lab.css?v=20261230">
 <style>
 .head{padding:clamp(56px,8vw,96px) 0 28px}.head p.lead{margin-top:14px}
 .pick{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-top:28px}.pick label{font-size:13px;color:var(--mute);display:grid;gap:4px;min-width:260px}
@@ -29,12 +29,13 @@
 .meter{position:relative;height:12px;background:#ffffff26;border-radius:6px;margin:26px 0 8px}
 .meter i{position:absolute;top:-5px;width:3px;height:22px;border-radius:2px}.meter .p{background:#fff}.meter .v{background:#7dd3a7}
 .legend{display:flex;justify-content:space-between;font-size:13px;color:#a1a1a6}
-.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}.split div{background:#ffffff14;border-radius:14px;padding:12px 14px}.split b{display:block;font-size:20px;font-weight:600}
+.split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:22px}.split div{background:#ffffff14;border-radius:14px;padding:12px 14px}.split b{display:block;font-size:20px;font-weight:600}
+.imp{margin-top:16px;color:#d2d2d7;font-size:14px;max-width:none}.off{background:var(--soft);border-radius:22px;padding:clamp(24px,3vw,36px);margin-top:32px}.off h3{margin-bottom:10px}.src p{margin-top:10px;color:var(--mute);font-size:15px}.src table{margin-top:6px}
 .block{margin-top:24px}.block h3{font-size:19px;margin-bottom:12px}
 #bridge{display:block;margin-top:18px}#bridge>div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-bottom:1px solid var(--soft2);font-variant-numeric:tabular-nums}#bridge>div>span:first-child{color:var(--mute)}#bridge>div>span:last-child{text-align:right;white-space:nowrap;color:var(--ink)}#bridge>div.t{font-weight:600;border-bottom:0;padding-top:14px}#bridge>div.t>span{color:var(--ink)}
 table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);text-align:right;white-space:nowrap}th{color:var(--mute);font-weight:500;font-size:13px}td:first-child,th:first-child{text-align:left}
 .learn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.learn div{border-top:1px solid var(--rule);padding-top:18px}.learn p{margin-top:8px;color:var(--mute);font-size:16px}
-@media(max-width:900px){.grid,.learn{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.grid,.learn{grid-template-columns:minmax(0,1fr)}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -48,19 +49,21 @@ table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);
 <p class="story" id="story"></p>
 </section>
 
-<div class="grid">
+<div class="off" id="off" hidden><h3>Not valued with a DCF</h3><p id="offwhy"></p></div>
+<div class="grid" id="grid">
 <div class="card inputs">
 <h3>Growth and assumptions</h3><div id="g1"></div>
 <h3>Market and balance sheet</h3><div id="g2"></div>
-<p class="note">Change any number and the valuation updates instantly. Scenario tabs reset growth and the discount rate.</p>
+<p class="note">Change any number and the valuation updates instantly. Scenario tabs reset every input to the filed figures.</p>
 </div>
 <div>
 <div class="result" aria-live="polite">
 <div class="top"><div><span>Fair value per share</span><div class="fv" id="fv"></div></div><span class="badge" id="badge"></span></div>
 <div class="meter" id="meter"><i class="p" id="mp"></i><i class="v" id="mv"></i></div><div class="legend"><span>Price <b id="lp" style="color:#fff"></b></span><span>Fair value <b id="lv" style="color:#7dd3a7"></b></span></div>
-<div class="split"><div><span>Upside to fair value</span><b id="up"></b></div><div><span>Buy below</span><b id="bb"></b></div><div><span>Terminal value share</span><b id="tw"></b></div></div>
+<div class="split"><div><span>Upside to fair value</span><b id="up"></b></div><div><span>Buy below</span><b id="bb"></b></div><div><span>Growth the price implies</span><b id="ig"></b></div><div><span>Terminal value share</span><b id="tw"></b></div></div><p class="imp" id="imp"></p>
 </div>
 <div class="card block bridge"><h3>From cash flow to value per share</h3><div id="bridge"></div></div>
+<div class="card block src"><h3>Where the numbers come from</h3><div class="scroll"><table><thead id="hh"></thead><tbody id="hb"></tbody></table></div><div id="notes"></div></div>
 <div class="card block"><h3>Ten year projection</h3><div class="scroll"><table><thead><tr><th>Year</th><th>Growth</th><th>Free cash flow</th><th>Discount factor</th><th>Present value</th></tr></thead><tbody id="tb"></tbody></table></div><p class="note" style="margin-top:10px">Figures in billions of dollars. Cash flows are discounted at the end of each year.</p></div>
 </div></div>
 
@@ -72,68 +75,8 @@ table{font-size:14px}th,td{padding:9px 8px;border-bottom:1px solid var(--soft2);
 </div></section>
 </main>
 <footer class="foot"><div class="wrap">Built by <a href="https://pratikkalghatgi.github.io/">Pratik Kalghatgi</a>. For education only, not investment advice.</div></footer>
-<script src="lab_data.js?v=20261229"></script>
-<script src="featured_data.js?v=20261229"></script>
-<script src="sp500_data.js?v=20261229"></script>
-<script src="lab.js?v=20261229"></script>
-<script>{
-const $=i=>document.getElementById(i);
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const live=window.FEATURED_LIVE||{};
-const C=Object.fromEntries(Object.entries(window.LAB_FEATURED).map(([k,v])=>[k,Object.assign({},v,...['price','revenueB','operatingMargin','cashB','debtB','sharesB'].filter(f=>Number.isFinite((live[k]||{})[f])).map(f=>({[f]:live[k][f]})))]));
-const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-for(const [t,n,s,m0] of (window.SP500_UNIVERSE||[])){
- if(C[t])continue;const m=m0||{};if(!(m.price>0))continue;
- const sh=m.mcap>0?m.mcap/m.price/1000:0;
- const ni=m.mcap>0&&m.pe>0?m.mcap/m.pe/1000:(m.mcap>0&&m.pb>0&&Number.isFinite(m.roe)?m.mcap/m.pb*m.roe/100/1000:null);
- const g=clamp(Number.isFinite(m.sg)?m.sg:5,2,15),hasNet=Number.isFinite(m.netCashB),net=hasNet?m.netCashB:0;
- const nm=n.replace(/[,.]?\s+(Inc|Corp|Co|Ltd|plc|N\.V)\.?$/i,'');
- C[t]={symbol:t,name:n,est:true,price:m.price,sharesB:+sh.toFixed(3),cashB:+Math.max(net,0).toFixed(1),debtB:+Math.max(-net,0).toFixed(1),
-  fcfB:ni==null?0:+ni.toFixed(1),netIncomeB:ni,noNet:!hasNet,operatingMargin:m.opm,growthStart:+g.toFixed(1),growthMid:+Math.max(2.5,g*.6).toFixed(1),wacc:9,terminalGrowth:2.5,marginOfSafety:20,
-  description:ni==null?nm+' has no SEC filing figures in this week\u2019s data yet, so starting cash flow and shares are left for you to enter. The price is the latest close.'
-   :'Estimated model for '+nm+'. Starting cash flow is last fiscal year\u2019s net income from SEC filings, growth starts at its latest sales growth held between 2% and 15%, the discount rate is a standard 9% and the balance sheet shows net cash only. Change any input to make it your own.'}
-}
-const G1=[['fcf','Starting free cash flow ($B)',1],['g1','Growth, years 1 to 5 (%)',.5],['g2','Growth, years 6 to 10 (%)',.5],['tg','Terminal growth (%)',.1],['r','Discount rate (%)',.1],['mos','Margin of safety (%)',1]];
-const G2=[['price','Share price ($)',1],['shares','Shares outstanding (B)',.01],['cash','Cash and investments ($B)',1],['debt','Total debt ($B)',1]];
-const row=([k,l,s])=>`<div class="row"><label for="i_${k}">${l}</label><input type="number" id="i_${k}" step="${s}" inputmode="decimal"></div>`;
-$('g1').innerHTML=G1.map(row).join('');$('g2').innerHTML=G2.map(row).join('');
-const opt=c=>`<option value="${c.symbol}">${esc(c.name)} (${c.symbol})</option>`;const V=Object.values(C);
-$('co').innerHTML=`<optgroup label="Featured models">${V.filter(c=>!c.est).map(opt).join('')}</optgroup><optgroup label="All S&amp;P 500, estimated">${V.filter(c=>c.est).sort((a,b)=>a.name.localeCompare(b.name)).map(opt).join('')}</optgroup>`;
-let sym='AAPL',scen='base';
-const money=(v,d=1)=>(v<0?'\u2212$':'$')+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const SC={bear:{g1:-3,g2:-2,r:1.2,tg:-.6},base:{g1:0,g2:0,r:0,tg:0},bull:{g1:2.5,g2:1.5,r:-.8,tg:.4}};
-function load(){
- const c=C[sym],s=SC[scen];
- const nopat=c.est?0:c.revenueB*c.operatingMargin/100*(1-c.taxRate/100),reinv=c.est?0:c.revenueB*c.growthStart/100/c.salesToCapital;
- const v={fcf:c.est?c.fcfB:+(nopat-reinv).toFixed(1),g1:+(c.growthStart+s.g1).toFixed(1),g2:+(c.growthMid+s.g2).toFixed(1),tg:+Math.min(c.terminalGrowth+s.tg,c.wacc+s.r-1).toFixed(1),r:+(c.wacc+s.r).toFixed(1),mos:c.marginOfSafety,price:c.price,shares:c.sharesB,cash:c.cashB,debt:c.debtB};
- for(const k in v)$('i_'+k).value=v[k];
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===scen));
- $('co').value=sym;
- const pc=x=>Number.isFinite(x)?x.toFixed(1)+'%':'n/a';$('facts').innerHTML=[['Price',money(c.price,2)],['Market cap',c.sharesB>0?money(c.price*c.sharesB,0)+'B':'n/a'],['Net cash',c.noNet?'n/a':money(c.cashB-c.debtB,1)+'B'],['Operating margin',pc(c.operatingMargin)],c.est?['Net income',c.netIncomeB==null?'n/a':money(c.netIncomeB,1)+'B']:['Revenue',money(c.revenueB,0)+'B']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
- const L=live[sym]||{};$('story').textContent=c.description+(L.fiscalYearEnd?' Figures from the fiscal year ended '+L.fiscalYearEnd+' (SEC EDGAR)'+(L.priceDate?'; price is the close on '+L.priceDate+'.':'.'):'');
- calc();
-}
-function calc(){
- const n=k=>+$('i_'+k).value||0;
- const fcf0=n('fcf'),g1=n('g1')/100,g2=n('g2')/100,tg=n('tg')/100,r=n('r')/100,mos=n('mos')/100,price=n('price'),sh=n('shares'),net=n('cash')-n('debt');
- if(!(sh>0)||fcf0===0){$('fv').textContent='n/a';$('badge').textContent='Enter starting cash flow and shares to value this company';$('badge').className='badge fair';$('bridge').innerHTML='';$('tb').innerHTML='';return}
- if(r<=tg){$('fv').textContent='n/a';$('badge').textContent='Discount rate must exceed terminal growth';$('badge').className='badge fair';return}
- let f=fcf0,rows=[],sum=0;
- for(let y=1;y<=10;y++){const g=y<=5?g1:g2;f*=1+g;const df=1/(1+r)**y,pv=f*df;sum+=pv;rows.push([y,g,f,df,pv])}
- const tv=f*(1+tg)/(r-tg),pvtv=tv/(1+r)**10,ev=sum+pvtv,eq=ev+net,fv=sh>0?eq/sh:0,up=price>0?(fv/price-1)*100:0;
- $('fv').textContent=money(fv,2);
- const b=$('badge');b.className='badge '+(up>10?'under':up<-10?'over':'fair');b.textContent=up>10?'Undervalued by '+up.toFixed(0)+'%':up<-10?'Overvalued by '+(-up).toFixed(0)+'%':'Close to fair value';
- const hi=Math.max(price,fv)*1.25||1;$('mp').style.left=Math.min(99,price/hi*100)+'%';$('mv').style.left=Math.max(0,Math.min(99,fv/hi*100))+'%';
- $('lp').textContent=money(price,2);$('lv').textContent=money(fv,2);
- $('up').textContent=(up>=0?'+':'\u2212')+Math.abs(up).toFixed(1)+'%';$('bb').textContent=money(fv*(1-mos),2);$('tw').textContent=(pvtv/ev*100).toFixed(0)+'%';
- $('bridge').innerHTML=[['Present value of years 1 to 10',sum],['Terminal value',tv],['Present value of terminal value',pvtv],['Enterprise value',ev],['Plus net cash',net],['Equity value',eq]].map(([l,v])=>`<div><span>${l}</span><span>${money(v,1)}B</span></div>`).join('')+`<div class="t"><span>Fair value per share</span><span>${money(fv,2)}</span></div>`;
- $('tb').innerHTML=rows.map(([y,g,f,df,pv])=>`<tr><td>Year ${y}</td><td>${(g*100).toFixed(1)}%</td><td>${f.toFixed(1)}</td><td>${df.toFixed(4)}</td><td>${pv.toFixed(1)}</td></tr>`).join('');
-}
-$('co').addEventListener('change',e=>{sym=e.target.value;history.replaceState(null,'','#'+sym);load()});
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;scen=b.dataset.s;load()});
-document.querySelector('.grid').addEventListener('input',e=>{if(e.target.matches('input'))calc()});
-const h=location.hash.slice(1).toUpperCase();if(C[h])sym=h;
-load();
-}</script>
+<script src="dcf_data.js?v=20261230"></script>
+<script src="lab.js?v=20261230"></script>
+<script src="dcf_page.js?v=20261230"></script>
 </body>
 </html>

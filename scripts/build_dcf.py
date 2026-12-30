@@ -21,7 +21,8 @@ Left out, with a reason: banks, insurers, brokers, asset managers and REITs
 (SIC 6000 to 6799), utilities, real estate, manufacturers with large lending
 arms, companies with negative or erratic cash flow, recent spin offs, large
 recent acquisitions, stale filings, debt or share counts that cannot be
-confirmed, and results more than three times or under a quarter of the price.
+confirmed, and results more than twice or under 30% of the price, where public DCFs
+checked by hand often disagree with a history based model.
 
 Standard library only. Needs SEC_USER_AGENT and FINNHUB_API_KEY in the
 environment (GitHub Actions secrets).
@@ -144,7 +145,7 @@ SUB_MAP = [
 FINANCIAL_SIC = range(6000, 6800)
 CAPTIVE_FINANCE = {"GM", "F", "CAT", "DE", "PCAR"}
 CARRIER_SUBS = ("Integrated Telecommunication", "Wireless Telecommunication", "Cable & Satellite", "Alternative Carriers")
-HOLD_HIGH, HOLD_LOW = 3.0, 0.25
+HOLD_HIGH, HOLD_LOW = 2.0, 0.3
 HELD = {}
 EXCLUDED_SECTORS = {"Utilities": "Utilities are valued on their regulated asset base and dividends; heavy building programs keep free cash flow negative in many years.",
                     "Real Estate": "Real estate companies are valued on funds from operations and property values; property purchases make free cash flow misleading."}
@@ -494,7 +495,7 @@ def evaluate(t, name, sector, sub, sic, prof, price, fh_shares):
     ratio = fv / price
     if ratio > HOLD_HIGH or ratio < HOLD_LOW:
         HELD[t] = model
-        return None, ("The model value is more than three times the share price" if ratio > HOLD_HIGH else "The model value is less than a quarter of the share price") + \
+        return None, ("The model value is more than twice the share price" if ratio > HOLD_HIGH else "The model value is less than 30% of the share price") + \
             ". A gap that wide usually comes from something a plain DCF misses, such as a one off year, a business in transition or minority owners, so it is held back rather than shown."
     return model, None
 
