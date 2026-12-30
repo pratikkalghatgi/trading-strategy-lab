@@ -101,6 +101,7 @@ function calc() {
 $('co').addEventListener('change', e => { sym = e.target.value; scen = 'base'; history.replaceState(null, '', '#' + sym); load(); });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; scen = b.dataset.s; load(); });
 document.querySelector('.grid').addEventListener('input', e => { if (e.target.matches('input')) calc(); });
+window.addEventListener('hashchange', () => { const t = decodeURIComponent(location.hash.slice(1)).toUpperCase(); if ((M[t] || X[t]) && t !== sym) { sym = t; scen = 'base'; load(); } });
 const h = decodeURIComponent(location.hash.slice(1)).toUpperCase();
 if (M[h] || X[h]) sym = h; else if (!M[sym]) sym = (valued.find(c => c.featured) || valued[0] || {}).symbol;
 load();
